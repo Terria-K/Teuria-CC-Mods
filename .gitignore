@@ -3,3 +3,4 @@ obj/
 *.aseprite
 release/
 .vscode/
+secret.env
