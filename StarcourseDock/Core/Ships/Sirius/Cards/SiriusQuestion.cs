@@ -35,8 +35,7 @@ internal class SiriusQuestion : Card, IRegisterable
             cost = 1,
             retain = true,
             buoyant = true,
-            unremovableAtShops = true,
-            flippable = upgrade == Upgrade.B
+            unremovableAtShops = true
         };
     }
 
