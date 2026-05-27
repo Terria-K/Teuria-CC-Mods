@@ -1,7 +1,6 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
 using CutebaltCore;
-using Microsoft.Xna.Framework.Graphics;
 using Nanoray.PluginManager;
 using Nickel;
 

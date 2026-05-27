@@ -63,7 +63,7 @@ internal sealed class SiriusSemiDualDrone : StuffBase
     public static Tooltip GetGlobalTooltip()
     {
         return new GlossaryTooltip(
-                $"{ModEntry.Instance.Package.Manifest.UniqueName}::siriusDrone"
+                $"{ModEntry.Instance.Package.Manifest.UniqueName}::siriusSemiDrone"
             )
         {
             Title = Localization.Str_ship_Sirius_midrow_SiriusSemiDualDrone_name(),
@@ -78,7 +78,7 @@ internal sealed class SiriusSemiDualDrone : StuffBase
         List<Tooltip> ttItems =
         [
             new GlossaryTooltip(
-                $"{ModEntry.Instance.Package.Manifest.UniqueName}::siriusDrone"
+                $"{ModEntry.Instance.Package.Manifest.UniqueName}::siriusSemiDrone"
             )
             {
                 Title = Localization.Str_ship_Sirius_midrow_SiriusSemiDualDrone_name(),

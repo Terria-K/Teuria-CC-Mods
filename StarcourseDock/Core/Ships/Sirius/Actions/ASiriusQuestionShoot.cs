@@ -15,6 +15,14 @@ internal sealed class ASiriusInquisitorShoot : CardAction
                 continue;
             }
 
+            if (s.HasArtifactFromColorless<SiriusSubwoofer>())
+            {
+                int partX = s.ship.parts.FindIndex(p => p.type == PType.comms);
+                if (partX >= 0 && midRow.x == partX + s.ship.x)
+                {
+                    continue;
+                }
+            }
 
             AAttack copy = Mutil.DeepCopy(attackCopy);
             copy.fast = true;

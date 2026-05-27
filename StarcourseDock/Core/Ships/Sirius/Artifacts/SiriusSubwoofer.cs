@@ -25,7 +25,8 @@ internal sealed class SiriusSubwoofer : Artifact, IRegisterable
     public override List<Tooltip>? GetExtraTooltips()
     {
         return [
-            SiriusDrone.GetGlobalTooltip()
+            SiriusDrone.GetGlobalTooltip(),
+            SiriusSemiDualDrone.GetGlobalTooltip()
         ];
     }
 }
