@@ -21,4 +21,21 @@ internal class TinyWormhole : Artifact, IRegisterable
             }
         );
     }
+
+    public override void OnReceiveArtifact(State state)
+    {
+        int x = state.ship.FindPartIndex(x => x.skin == SpicaShip.SpicaRightWing.UniqueName);
+
+        if (x != -1)
+        {
+            state.ship.parts[x].skin = SpicaShip.SpicaRightWingWormholed.UniqueName;
+        }
+
+        x = state.ship.FindPartIndex(x => x.skin == SpicaShip.SpicaLeftWing.UniqueName);
+
+        if (x != -1)
+        {
+            state.ship.parts[x].skin = SpicaShip.SpicaLeftWingWormholed.UniqueName;
+        }
+    }
 }

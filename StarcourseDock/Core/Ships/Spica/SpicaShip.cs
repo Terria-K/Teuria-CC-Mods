@@ -18,7 +18,14 @@ internal sealed class SpicaShip : IRegisterable
     internal static IPartEntry SpicaTriScaffold { get; private set; } = null!;
     internal static IPartEntry SpicaCannon { get; private set; } = null!;
     internal static IPartEntry SpicaCockpit { get; private set; } = null!;
+
+    internal static IPartEntry SpicaRightWing { get; private set; } = null!;
+    internal static IPartEntry SpicaLeftWing { get; private set; } = null!;
+    internal static IPartEntry SpicaRightWingWormholed { get; private set; } = null!;
+    internal static IPartEntry SpicaLeftWingWormholed { get; private set; } = null!;
+
     internal static IShipEntry SpicaEntry { get; private set; } = null!;
+
 
     public static void Register(IPluginPackage<IModManifest> package, IModHelper helper)
     {
@@ -47,6 +54,26 @@ internal sealed class SpicaShip : IRegisterable
             new() { Sprite = Sprites.parts_spica_cockpit.Sprite }
         );
 
+        SpicaRightWingWormholed = helper.Content.Ships.RegisterPart(
+            "SpicaRightWingWormholed",
+            new() { Sprite = Sprites.parts_spica_wing_right_wormholed.Sprite }
+        );
+
+        SpicaLeftWingWormholed = helper.Content.Ships.RegisterPart(
+            "SpicaLeftWingWormholed",
+            new() { Sprite = Sprites.parts_spica_wing_left_wormholed.Sprite }
+        );
+
+        SpicaRightWing = helper.Content.Ships.RegisterPart(
+            "SpicaRightWing",
+            new() { Sprite = Sprites.parts_spica_wing_right.Sprite }
+        );
+
+        SpicaLeftWing = helper.Content.Ships.RegisterPart(
+            "SpicaLeftWing",
+            new() { Sprite = Sprites.parts_spica_wing_left.Sprite }
+        );
+
         SpicaEntry = helper.Content.Ships.RegisterShip(
             "Spica",
             new()
@@ -69,12 +96,7 @@ internal sealed class SpicaShip : IRegisterable
                             {
                                 type = PType.wing,
                                 damageModifier = PDamMod.armor,
-                                skin = helper
-                                    .Content.Ships.RegisterPart(
-                                        "SpicaWingLeft",
-                                        new() { Sprite = Sprites.parts_spica_wing_left.Sprite }
-                                    )
-                                    .UniqueName,
+                                skin = SpicaLeftWing.UniqueName,
                                 key = "Starcourse::leftwing",
                             },
                             new Part()
@@ -110,12 +132,7 @@ internal sealed class SpicaShip : IRegisterable
                             {
                                 type = PType.wing,
                                 damageModifier = PDamMod.armor,
-                                skin = helper
-                                    .Content.Ships.RegisterPart(
-                                        "SpicaWingRight",
-                                        new() { Sprite = Sprites.parts_spica_wing_right.Sprite }
-                                    )
-                                    .UniqueName,
+                                skin = SpicaRightWing.UniqueName,
                                 key = "Starcourse::rightwing",
                             },
                         ],
