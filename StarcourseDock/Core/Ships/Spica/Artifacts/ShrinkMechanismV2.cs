@@ -54,8 +54,9 @@ internal class ShrinkMechanismV2 : Artifact, IRegisterable
         {
             return;
         }
-        leftParts ??= new List<Part>();
-        rightParts ??= new List<Part>();
+
+        leftParts ??= [];
+        rightParts ??= [];
 
         switch (part.key)
         {
@@ -124,20 +125,15 @@ internal class ShrinkMechanismV2 : Artifact, IRegisterable
             int index = state.ship.FindPartIndex("Starcourse::rightwing");
             List<Part> partReversed = [.. rightParts];
             partReversed.Reverse();
-            state.ship.InsertParts(
-                state,
-                index,
-                index,
-                false,
-                partReversed,
-                true
-            );
+            state.ship.InsertParts(state, index, index, false, partReversed, true);
             rightParts.Clear();
         }
     }
 
     public override void OnCombatEnd(State state)
     {
+        leftParts?.Clear();
+        rightParts?.Clear();
         state.rewardsQueue.Queue(new AResetShip { parts = tempParts });
     }
 }
