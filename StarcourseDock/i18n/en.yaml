@@ -131,14 +131,15 @@ ship:
       ShrinkMechanism: 
         name: SHRINK MECHANISM
         description: 
-        - "At the start of your turn, if you don't have a <c=card>Close-In</c> in your hand, gain one, and add a red scaffold next to your cannon if you don't have one."
+        - "At the start of your turn, if you don't have a <c=card>Close-In</c> in your hand, gain one."
+        - "Add a red scaffold next to your cannon if you don't have one."
         - "<c=downside>(Reset parts after combat)</c>"
       ShrinkMechanismV2: 
         name: SHRINK MECHANISM V2
         description: 
         - "Replaces <c=artifact>SHRINK MECHANISM</c>"
         - "At the start of your turn, if you don't have a <c=card>Shrink</c> in your hand, gain one."
-        - "Everytime a wing get hit, <c=downside>remove the next or previous part if its not a wing.</c>"
+        - "Whenver this ship's wing is hit, <c=downside>remove the adjacent inward non-wing part.</c>"
         - "<c=downside>(Reset parts after turn or combat)</c>"
       TinyWormhole: 
         name: TINY WORMHOLE
@@ -153,10 +154,10 @@ ship:
     artifact: 
       Piscium: 
         name: PISCIUM DANCE
-        description: "For everytime your ship <c=action>attacks</c>, put the <c=part>empty</c> space at the opposite side of the ship."
+        description: "Whenver you <c=action>attack</c>, move the <c=part>empty</c> space to the opposite side of the ship."
       RoutedCannon: 
         name: ROUTED CANNON
-        description: "Allows ship to <c=action>attack</c> from <c=part>empty</c> space."
+        description: "Allows the ship to <c=action>attack</c> from <c=part>empty</c> space."
       TidalBooster: 
         name: TIDAL BOOSTER
         description: 
@@ -254,7 +255,7 @@ ship:
         name: SIRIUS SUBWOOFER
         description:
           - "(Sirius-exclusive artifact!)"
-          - "<c=midrow>Sirius Dual Drone</c> will not attack back at you in front of <c=part>comms</c>."
+          - "<c=midrow>Sirius Dual Drone</c> and <c=midrow>Sirius Semi-Dual Drone</c> will not attack back at you in front of <c=part>comms</c>."
       SiriusInquisitor:
         name: SIRIUS INQUISITOR
         description:
@@ -379,8 +380,11 @@ ship:
 
     midrow:
       IoDrone:
-        name: Io Drone
-        description: Every time you <c=action>ATTACK</c>, this drone copies your attack.
+        name: IO DRONE
+        description: Every time you <c=action>ATTACK</c>, this drone copies your attack. <c=downside>When this drone is destroyed, spawns 2 <c=midrow>Io Debris</c> to its left and right.</c>
+      IoDebris:
+        name: IO DEBRIS
+        description: Will block one attack before being destroyed.
       
     cardtrait:
       TripleCard:
