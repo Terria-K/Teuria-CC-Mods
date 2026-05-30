@@ -124,14 +124,28 @@ internal sealed class Release : Card, IRegisterable, IAmFloppableThreeTimesAndFl
         ];
 	}
 
+    public override void AfterWasPlayed(State state, Combat c)
+    {
+        var debrisAirlock = state.GetArtifactFromColorless<AsteroidAirlock>();
+        if (debrisAirlock is {} && debrisAirlock.count > 0 &&
+            (thing.GetType() == typeof(Asteroid) ||
+            thing.GetType() == typeof(IoDebris)))
+        {
+            debrisAirlock.count -= 1;
+        }
+    }
+
     private int GetCost(State s)
     {
         if (s.HasArtifactFromColorless<TrashHatch>() && FlipIndex == 2)
         {
             return 0;
         }
-        
-        if (s.HasArtifactFromColorless<AsteroidAirlock>() && thing.GetType() == typeof(Asteroid))
+
+        var debrisAirlock = s.GetArtifactFromColorless<AsteroidAirlock>();
+        if (debrisAirlock is {} && debrisAirlock.count > 0 &&
+            (thing.GetType() == typeof(Asteroid) ||
+            thing.GetType() == typeof(IoDebris)))
         {
             return 0;
         }

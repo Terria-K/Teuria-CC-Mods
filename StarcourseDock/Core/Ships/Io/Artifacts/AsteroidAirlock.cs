@@ -7,6 +7,8 @@ namespace Teuria.StarcourseDock;
 
 internal sealed class AsteroidAirlock : Artifact, IRegisterable
 {
+    public int count = 5;
+
     public static void Register(IPluginPackage<IModManifest> package, IModHelper helper)
     {
         helper.Content.Artifacts.RegisterArtifact(
@@ -26,10 +28,34 @@ internal sealed class AsteroidAirlock : Artifact, IRegisterable
         );
     }
 
+    public override void OnCombatStart(State state, Combat combat)
+    {
+        count = 5;
+    }
+
+    public override Spr GetSprite()
+    {
+        if (count > 0)
+        {
+            return Sprites.artifacts_AsteroidAirlock.Sprite;
+        }
+
+        return Sprites.artifacts_AsteroidAirlockInactive.Sprite;
+    }
+
+    public override int? GetDisplayNumber(State s) => count;
+
     public override List<Tooltip> GetExtraTooltips()
     {
         return [
             new TTGlossary("midrow.asteroid"),
+            new GlossaryTooltip($"{ModEntry.Instance.Package.Manifest.UniqueName}::IoDebrisForDebrisAirlock")
+            {
+                Title = Localization.Str_ship_Io_midrow_IoDebris_name(),
+                TitleColor = Colors.midrow,
+                Description = Localization.Str_ship_Io_midrow_IoDebris_description(),
+                Icon = Sprites.icons_ioDebris.Sprite
+            },
             new TTCard() { card = new Release() }
         ];
     }
