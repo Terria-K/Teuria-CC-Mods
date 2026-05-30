@@ -27,6 +27,13 @@ internal sealed class TrashHatch : Artifact, IRegisterable
         );
     }
 
+    public override void OnReceiveArtifact(State state)
+    {
+        state
+            .GetCurrentQueue()
+            .QueueImmediate(new ALoseArtifact { artifactType = new AsteroidAirlock().Key() });
+    }
+
     public override List<Tooltip> GetExtraTooltips()
     {
         return [

@@ -17,8 +17,7 @@ internal sealed class WaveTrigger : Artifact, IRegisterable
                 Meta = new()
                 {
                     owner = Deck.colorless,
-                    pools = [ArtifactPool.Common],
-                    unremovable = true,
+                    pools = [ArtifactPool.Common]
                 },
                 Sprite = Sprites.artifacts_WaveTrigger.Sprite,
                 Name = Localization.ship_Io_artifact_WaveTrigger_name(),
