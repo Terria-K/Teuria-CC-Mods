@@ -1,6 +1,6 @@
 {
 	"UniqueName": "Teuria.StarcourseDock",
-	"Version": "1.10.1",
+	"Version": "{{ModVersion}}",
 	"DisplayName": "Starcourse Dock",
 	"Description": "Collection of Teuria's Ship that has its own unique challenging abilities.",
 	"Author": "Teuria",
