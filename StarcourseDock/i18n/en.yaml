@@ -343,15 +343,16 @@ ship:
       TrashHatch:
         name: TRASH HATCH
         description: 
-        - Requires <c=artifact>GRAVITATIONAL PULL</c>.
+        - Replaces <c=artifact>DEBRIS AIRLOCK</c>.
         - <c=card>Release</c> now cost 0 <c=energy>ENERGY</c> on using the <c=action>trash</c> action. 
         - <c=downside>Gain <c=boldPink>1</c> <c=status>REDOX</c> after using a <c=action>trash</c> action from <c=card>Release</c></c>.
 
       AsteroidAirlock:
-        name: ASTEROID AIRLOCK
+        name: DEBRIS AIRLOCK
         description: 
         - (IO-exclusive artifact!)
-        - If a <c=card>Release</c> can <c=action>launch</c> an <c=midrow>asteroid</c>, the card cost 0 <c=energy>ENERGY</c>.
+        - If a <c=card>Release</c> can <c=action>launch</c> an <c=midrow>asteroid</c> or <c=midrow>Io Debris</c>, the card cost 0 <c=energy>ENERGY</c>.
+        - <c=downside>Playing a <c=card>Release</c> that can <c=action>launch</c> an <c=midrow>asteroid</c> or <c=midrow>Io Debris</c> 5 times will disable this artifact per combat.</c>
 
       WaveTrigger:
         name: WAVE TRIGGER
