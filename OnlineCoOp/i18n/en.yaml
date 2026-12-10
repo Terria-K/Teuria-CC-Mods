@@ -11,7 +11,7 @@ lobby:
   start: START
   leave: LEAVE
   cancel: CANCEL
-  back: BACK
+  back: BACK TO SELECT SCREEN
   copy: COPY
   copied: COPIED!
   pasteHint: Ctrl+V to paste, Enter to confirm
@@ -41,6 +41,39 @@ lobby:
   configUnknown: Waiting for the host's setup...
   hostFailed: "Could not open port {{Port}}. Is it already in use?"
   invalidAddress: "Enter an address like 127.0.0.1:7778"
+  tabLan: LAN
+  tabSteam: STEAM
+  tabFakeSteam: FAKE STEAM
+  password: Room password (optional)
+  passwordPlaceholder: No password
+  visibility: Lobby visibility
+  visibilityPublic: PUBLIC
+  visibilityFriends: FRIENDS ONLY
+  refresh: REFRESH
+  invite: INVITE
+  inviteFriends: INVITE FRIENDS
+  steamLobbies: STEAM LOBBIES
+  searching: Searching for lobbies...
+  noLobbies: No lobbies yet. Host one, or ask a friend to invite you.
+  lobbyMembers: "{{Count}}/{{Max}}"
+  friendTag: FRIEND
+  creatingSteam: Creating Steam lobby...
+  joiningSteam: Joining Steam lobby...
+  connectingSteam: Connecting through Steam...
+  hostingSteam: Hosting on Steam
+  steamPublic: Public lobby
+  steamFriends: Friends-only lobby
+  errors:
+    steamUnavailable: Steam isn't available. Use LAN instead.
+    createFailed: Couldn't create a Steam lobby.
+    joinFailed: Couldn't join that lobby. It may be full or closed.
+    rejectFull: That crew is already full.
+    rejectPassword: Wrong room password.
+    rejectStarted: That crew has already launched their run.
+    rejectVersion: The host is running a different version of the mod.
+    unreachable: Could not reach the host.
+    timedOut: Connection timed out.
+    hostClosed: Host closed the session.
 
 combat:
   waitingForCrew: "Waiting for crew to end turn ({{Votes}}/{{Players}})"
@@ -86,6 +119,12 @@ summary:
   givenTitle: CONTRIBUTION TO THE SHIP
   footer: "Seed {{Seed}} - {{Players}} players - {{Ship}}"
   done: DONE
+  share: SHARE
+  shareDamage: damage
+  shareDone: "Saved to Screenshots/WhoCarried and copied a recap."
+  shareSaved: "Saved to Screenshots/WhoCarried."
+  shareCopied: Copied a recap. Screenshot failed.
+  shareFailed: Couldn't share the summary.
 
   given:
     Shield: Shield

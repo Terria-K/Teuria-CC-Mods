@@ -141,6 +141,10 @@ public sealed class CrewOverlay : OnMouseDown
             return;
         }
 
+        if (CoOpSession.IsActive && g.state.route is not (CrewSummaryRoute or RunSummaryRoute) && !CoOpLobby.IsOpen(g))
+        {
+            PingIndicator.Render();
+        }
         if (IsInCrewCombat(g))
         {
             RenderSuggestionMarker(g);

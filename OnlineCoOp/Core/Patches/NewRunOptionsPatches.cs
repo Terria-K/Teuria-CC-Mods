@@ -8,6 +8,8 @@ namespace Teuria.OnlineCoOp;
 public static class NewRunOptionsPatches
 {
     private static readonly UK OpenLobbyUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
+    private static readonly UK? StartRunUK = Enum.TryParse<UK>("newRun_continue", out var start) ? start : null;
+    private static readonly UK? DailyRunUK = Enum.TryParse<UK>("newRun_dailyRun", out var daily) ? daily : null;
 
     [HarmonyPatch(typeof(NewRunOptions), nameof(NewRunOptions.Render))]
     [HarmonyPostfix]
@@ -24,6 +26,27 @@ public static class NewRunOptionsPatches
             : ModEntry.Instance.Localizations.Localize(["lobby", "openButton"]);
 
         SharedArt.ButtonText(g, new Vec(404, 88 + 95 + 31), OpenLobbyUK, label, onMouseDown: new OpenLobby(__instance));
+    }
+
+    private static bool BlocksSoloRun => ClientManager.Instance.IsConnected && !CoOpSession.IsActive;
+
+    private static bool IsSoloRunKey(UIKey key) => key.k == StartRunUK || key.k == DailyRunUK;
+
+    [HarmonyPatch(typeof(NewRunOptions), nameof(NewRunOptions.OnMouseDown))]
+    [HarmonyPrefix]
+    public static bool OnMouseDown_Prefix(Box b) => !(BlocksSoloRun && b.key is { } key && IsSoloRunKey(key));
+
+    [HarmonyPatch(typeof(SharedArt), nameof(SharedArt.ButtonText))]
+    [HarmonyPrefix]
+    public static void ButtonText_Prefix(UIKey key, ref Color? textColor, ref Color? boxColor, ref bool inactive, ref OnMouseDown? onMouseDown)
+    {
+        if (onMouseDown is NewRunOptions && IsSoloRunKey(key) && BlocksSoloRun)
+        {
+            textColor = Colors.buttonInactive;
+            boxColor = Colors.buttonInactive;
+            inactive = true;
+            onMouseDown = null;
+        }
     }
 }
 

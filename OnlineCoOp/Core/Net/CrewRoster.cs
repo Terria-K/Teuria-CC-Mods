@@ -8,6 +8,9 @@ public sealed class CoOpSettings
     public string Name { get; set; } = "";
     public string Address { get; set; } = "";
     public bool ShowAddresses { get; set; }
+    public bool UseSteam { get; set; } = true;
+    public bool SteamFriendsOnly { get; set; }
+    public bool DebugFakeSteam { get; set; }
 }
 
 public static class CrewRoster

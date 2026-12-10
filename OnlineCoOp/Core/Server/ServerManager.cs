@@ -28,6 +28,7 @@ public sealed class ServerManager
     private int resyncMask;
     private NetManager? manager;
     private bool runStarted;
+    private string password = "";
 
     public bool IsRunning => manager?.IsRunning ?? false;
     public int Port => manager?.LocalPort ?? 0;
@@ -57,9 +58,10 @@ public sealed class ServerManager
         listener.NetworkReceiveEvent += OnReceive;
     }
 
-    public bool Start(int port)
+    public bool Start(int port, string password)
     {
         Stop();
+        this.password = password;
         manager = new NetManager(listener) { AutoRecycle = true, DisconnectTimeout = 10000 };
         if (manager.Start(port))
         {
@@ -97,23 +99,59 @@ public sealed class ServerManager
 
     public void Poll() => manager?.PollEvents();
 
+    public bool TryGetWorstLatency(out int roundTrip, out float silenceMs)
+    {
+        roundTrip = 0;
+        silenceMs = 0;
+        bool any = false;
+        for (int i = 0; i < slots.Length; i++)
+        {
+            if (i == NetConstants.HostIndex || slots[i] is not { } peer)
+            {
+                continue;
+            }
+
+            any = true;
+            roundTrip = Math.Max(roundTrip, peer.RoundTripTime);
+            silenceMs = Math.Max(silenceMs, peer.TimeSinceLastPacket);
+        }
+        return any;
+    }
+
     private void OnConnectionRequest(ConnectionRequest request)
     {
-        if (runStarted || PlayerCount >= NetConstants.MaxPlayers)
-        {
-            request.Reject();
-            return;
-        }
-
         var data = request.Data;
         if (!data.TryGetString(out var key) || key != NetConstants.ConnectionKey)
         {
-            request.Reject();
+            Reject(request, RejectReason.Version);
+            return;
+        }
+
+        if (runStarted)
+        {
+            Reject(request, RejectReason.Started);
+            return;
+        }
+
+        if (PlayerCount >= NetConstants.MaxPlayers)
+        {
+            Reject(request, RejectReason.Full);
             return;
         }
 
         string name = data.TryGetString(out var requested) ? CrewRoster.Sanitize(requested ?? "") : "";
+        if (password.Length > 0 && (!data.TryGetString(out var attempt) || attempt != password))
+        {
+            Reject(request, RejectReason.Password);
+            return;
+        }
+
         request.Accept().Tag = name;
+    }
+
+    private static void Reject(ConnectionRequest request, RejectReason reason)
+    {
+        request.Reject([(byte)reason]);
     }
 
     private void OnPeerConnected(NetPeer peer)
@@ -178,6 +216,7 @@ public sealed class ServerManager
         {
             case PacketType.StartRun when sender == NetConstants.HostIndex && EveryoneReady():
                 runStarted = true;
+                SteamLobby.SetJoinable(false);
                 Array.Clear(ready);
                 Array.Clear(departed);
                 Array.Clear(endTurnVotes);
@@ -197,6 +236,7 @@ public sealed class ServerManager
                 break;
             case PacketType.Abandon when runStarted && sender == NetConstants.HostIndex:
                 runStarted = false;
+                SteamLobby.SetJoinable(true);
                 Begin(PacketType.ShipLost);
                 manager!.SendToAll(writer, DeliveryMethod.ReliableOrdered, peer);
                 break;

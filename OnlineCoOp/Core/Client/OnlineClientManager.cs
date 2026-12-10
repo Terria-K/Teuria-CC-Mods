@@ -1,6 +1,7 @@
 using LiteNetLib;
 using LiteNetLib.Utils;
 using Microsoft.Extensions.Logging;
+using Teuria.OnlineCoOp.TheServer;
 
 namespace Teuria.OnlineCoOp.TheClient;
 
@@ -36,9 +37,9 @@ public sealed class ClientManager
         listener.NetworkReceiveEvent += OnReceive;
     }
 
-    public void Connect(string host, int port)
+    public void Connect(string host, int port, string password)
     {
-        Disconnect();
+        Close();
         LastError = null;
         manager = new NetManager(listener) { AutoRecycle = true, DisconnectTimeout = 10000 };
         manager.Start();
@@ -46,11 +47,18 @@ public sealed class ClientManager
         var request = new NetDataWriter();
         request.Put(NetConstants.ConnectionKey);
         request.Put(CrewRoster.Sanitize(CrewRoster.Settings.Name));
+        request.Put(password);
         server = manager.Connect(host, port, request);
         Status = server is null ? ConnectionStatus.Disconnected : ConnectionStatus.Connecting;
     }
 
     public void Disconnect()
+    {
+        Close();
+        SteamLobby.Leave();
+    }
+
+    private void Close()
     {
         manager?.Stop(true);
         manager = null;
@@ -63,6 +71,18 @@ public sealed class ClientManager
     }
 
     public void Poll() => manager?.PollEvents();
+
+    public bool TryGetLatency(out int roundTrip, out float silenceMs)
+    {
+        if (IsHost)
+        {
+            return ServerManager.Instance.TryGetWorstLatency(out roundTrip, out silenceMs);
+        }
+
+        roundTrip = server?.RoundTripTime ?? 0;
+        silenceMs = server?.TimeSinceLastPacket ?? 0;
+        return IsConnected && server is not null;
+    }
 
     public NetDataWriter Begin(PacketType type)
     {
@@ -91,10 +111,10 @@ public sealed class ClientManager
         LastError = info.Reason switch
         {
             DisconnectReason.DisconnectPeerCalled => null,
-            DisconnectReason.RemoteConnectionClose => "Host closed the session.",
-            DisconnectReason.ConnectionRejected => "Session is full or running a different version.",
-            DisconnectReason.ConnectionFailed => "Could not reach the host.",
-            DisconnectReason.Timeout => "Connection timed out.",
+            DisconnectReason.ConnectionRejected => RejectMessage(info.AdditionalData),
+            DisconnectReason.ConnectionFailed => Localize("unreachable"),
+            DisconnectReason.Timeout => Localize("timedOut"),
+            DisconnectReason.RemoteConnectionClose => Localize("hostClosed"),
             _ => info.Reason.ToString()
         };
 
@@ -106,11 +126,26 @@ public sealed class ClientManager
         CrewRoster.Clear();
         CrewAssignment.Clear();
         CoOpSession.End();
+        SteamLobby.Leave();
         if (hostLost)
         {
             CrewHandover.ExplodeShip(MG.inst.g, "hostLost");
         }
     }
+
+    private static string RejectMessage(NetPacketReader data)
+    {
+        var reason = data.TryGetByte(out byte value) ? (RejectReason)value : RejectReason.Version;
+        return Localize(reason switch
+        {
+            RejectReason.Full => "rejectFull",
+            RejectReason.Password => "rejectPassword",
+            RejectReason.Started => "rejectStarted",
+            _ => "rejectVersion"
+        });
+    }
+
+    private static string Localize(string key) => ModEntry.Instance.Localizations.Localize(["lobby", "errors", key]);
 
     private void ReadLobby(NetPacketReader reader)
     {

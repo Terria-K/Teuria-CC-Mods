@@ -14,6 +14,7 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
         None,
         Name,
         Address,
+        Password,
         Chat
     }
 
@@ -30,6 +31,12 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
     private static readonly UK ReadyUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
     private static readonly UK ShareUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
     private static readonly UK EyeUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
+    private static readonly UK PasswordFieldUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
+    private static readonly UK TabUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
+    private static readonly UK LobbyRowUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
+    private static readonly UK RefreshUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
+    private static readonly UK VisibilityUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
+    private static readonly UK InviteUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
 
     private const int MaxSharedAddresses = 4;
     private const int MaxAddressLength = 64;
@@ -50,11 +57,18 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
     private const double ChatWidth = RightX + RightWidth - LeftX;
     private const double ChatHeight = 66;
     private const double ChatInputHeight = 11;
+    private const double ConnectButtonsY = PanelY + 116;
+    private const double LobbyRowHeight = 15;
+    private const double LobbyRefreshInterval = 20;
+    private const double ButtonWidth = 61;
+    private const double ButtonGap = 3;
+    private const double BackButtonWidth = 126;
 
     private static readonly StringBuilder address = new(DefaultAddress());
     private static readonly StringBuilder name = new(CrewRoster.Settings.Name);
     private static readonly StringBuilder line = new();
     private static readonly StringBuilder chatDraft = new();
+    private static readonly StringBuilder password = new();
     private static List<HostAddress> shareAddresses = [];
 
     private readonly Dictionary<Deck, Character> portraits = [];
@@ -62,6 +76,7 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
     private string? error;
     private double copiedTimer;
     private int copiedShare = -1;
+    private double lastLobbyRefresh = double.NegativeInfinity;
 
     public override bool GetShowCockpit() => false;
 
@@ -81,26 +96,57 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
 
         TextField(g, NameFieldUK, Text("name"), name, Field.Name, LeftX + 10, PanelY + 6);
 
+        AcceptPendingInvite();
         switch (ClientManager.Instance.Status)
         {
+            case ConnectionStatus.Disconnected when SteamLobby.IsBusy:
+                CenterNote(Text(SteamLobby.State == SteamLobbyState.Creating ? "creatingSteam" : "joiningSteam"));
+                break;
             case ConnectionStatus.Disconnected:
                 RenderConnect(g);
                 break;
             case ConnectionStatus.Connecting:
-                Draw.Text(Text("connecting", new { Address = Shown(address.ToString()) }), LeftX + LeftWidth / 2, PanelY + 60, DB.pinch, Colors.textMain, align: TAlign.Center, maxWidth: LeftWidth - 16);
+                CenterNote(SteamLobby.IsActive ? Text("connectingSteam") : Text("connecting", new { Address = Shown(address.ToString()) }));
                 break;
             case ConnectionStatus.Connected:
                 RenderSession(g);
                 break;
         }
 
-        RenderRoster(g);
+        if (ShowsLobbyList)
+        {
+            RenderLobbyList(g);
+        }
+        else
+        {
+            RenderRoster(g);
+        }
         RenderButtons(g);
         RenderChat(g);
         g.Pop();
     }
 
     public static bool IsOpen(G g) => g.state.route is NewRunOptions { subRoute: CoOpLobby };
+
+    private static bool ShowsLobbyList =>
+        CrewRoster.Settings.UseSteam && ClientManager.Instance.Status == ConnectionStatus.Disconnected && !SteamLobby.IsBusy;
+
+    private static void CenterNote(string text)
+    {
+        Draw.Text(text, LeftX + LeftWidth / 2, PanelY + 70, DB.pinch, Colors.textMain, align: TAlign.Center, maxWidth: LeftWidth - 16);
+    }
+
+    private void AcceptPendingInvite()
+    {
+        if (SteamLobby.PendingInvite is not { } invite || ClientManager.Instance.Status != ConnectionStatus.Disconnected || SteamLobby.IsActive)
+        {
+            return;
+        }
+
+        StopEditing();
+        CrewRoster.Settings.UseSteam = true;
+        SteamLobby.Join(invite, password.ToString());
+    }
 
     private void RenderChat(G g)
     {
@@ -196,6 +242,7 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
         {
             Field.Name => TextInput.Apply(this, name, CrewRoster.MaxNameLength, CrewRoster.IsAllowedChar),
             Field.Address => TextInput.Apply(this, address, MaxAddressLength, IsAddressChar),
+            Field.Password => TextInput.Apply(this, password, NetConstants.MaxPasswordLength, IsPasswordChar),
             Field.Chat => TextInput.Apply(this, chatDraft, CrewChat.MaxMessageLength, CrewChat.IsAllowedChar),
             _ => false
         };
@@ -228,19 +275,122 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
 
     private void RenderConnect(G g)
     {
-        TextField(g, AddressFieldUK, Text("address"), address, Field.Address, LeftX + 10, PanelY + 40, LeftWidth - 23 - EyeWidth);
-        EyeButton(g, LeftX + LeftWidth - 10 - EyeWidth, PanelY + 48);
-        if (editing != Field.None)
+        if ((error ?? SteamLobby.Error ?? ClientManager.Instance.LastError) is { } message)
         {
-            Draw.Text(Text("pasteHint"), LeftX + LeftWidth / 2, PanelY + 78, DB.pinch, Colors.textFaint, align: TAlign.Center);
+            Draw.Text(message, G.screenSize.x / 2.0, 22, DB.pinch, Colors.redd, align: TAlign.Center, maxWidth: 300);
+        }
+        else if (editing is Field.Address or Field.Password)
+        {
+            Draw.Text(Text("pasteHint"), G.screenSize.x / 2.0, 22, DB.pinch, Colors.textFaint, align: TAlign.Center);
         }
 
-        Button(g, new Vec(LeftX + 22, PanelY + 90), HostUK, Text("host"));
-        Button(g, new Vec(LeftX + LeftWidth - 81, PanelY + 90), JoinUK, Text("join"));
+        bool steam = CrewRoster.Settings.UseSteam;
+        Tab(g, 0, Text("tabLan"), !steam);
+        Tab(g, 1, Text(SteamLobby.IsFake ? "tabFakeSteam" : "tabSteam"), steam);
 
-        if ((error ?? ClientManager.Instance.LastError) is { } message)
+        double x = LeftX + 10;
+        double y = PanelY + 54;
+        double narrowWidth = LeftWidth - 23 - EyeWidth;
+        double eyeX = LeftX + LeftWidth - 10 - EyeWidth;
+        if (!steam)
         {
-            Draw.Text(message, LeftX + LeftWidth / 2, PanelY + 120, DB.pinch, Colors.redd, align: TAlign.Center, maxWidth: LeftWidth - 16);
+            TextField(g, AddressFieldUK, Text("address"), address, Field.Address, x, y, narrowWidth);
+            EyeButton(g, eyeX, y + 8);
+            TextField(g, PasswordFieldUK, Text("password"), password, Field.Password, x, y + 30, narrowWidth);
+            Button(g, new Vec(LeftX + 22, ConnectButtonsY), HostUK, Text("host"));
+            Button(g, new Vec(LeftX + LeftWidth - 81, ConnectButtonsY), JoinUK, Text("join"));
+            return;
+        }
+
+        if (!SteamLobby.IsAvailable)
+        {
+            Draw.Text(ModEntry.Instance.Localizations.Localize(["lobby", "errors", "steamUnavailable"]), LeftX + LeftWidth / 2, y + 20, DB.pinch, Colors.textFaint, align: TAlign.Center, maxWidth: LeftWidth - 16);
+            return;
+        }
+
+        TextField(g, PasswordFieldUK, Text("password"), password, Field.Password, x, y, narrowWidth);
+        EyeButton(g, eyeX, y + 8);
+
+        double rowY = y + 32;
+        var box = g.Push(VisibilityUK, new Rect(x - 2, rowY - 2, LeftWidth - 16, 11), onMouseDown: this);
+        if (box.IsHover())
+        {
+            Draw.Rect(x - 2, rowY - 2, LeftWidth - 16, 11, Colors.textFaint.fadeAlpha(0.15));
+        }
+        Draw.Text(Text("visibility"), x, rowY, DB.pinch, Colors.textFaint);
+        Draw.Text(Text(CrewRoster.Settings.SteamFriendsOnly ? "visibilityFriends" : "visibilityPublic"), x + LeftWidth - 22, rowY, DB.pinch,
+            box.IsHover() ? Colors.textBold : Colors.textMain, align: TAlign.Right);
+        g.Pop();
+
+        Button(g, new Vec(LeftX + 22, ConnectButtonsY), HostUK, Text("host"));
+        Button(g, new Vec(LeftX + LeftWidth - 81, ConnectButtonsY), RefreshUK, Text("refresh"), inactive: SteamLobby.IsRefreshing);
+    }
+
+    private void Tab(G g, int index, string label, bool active)
+    {
+        double width = (LeftWidth - 20) / 2;
+        double x = LeftX + 10 + index * width;
+        double y = PanelY + 38;
+        var box = g.Push(new UIKey(TabUK, index), new Rect(x, y, width, 12), onMouseDown: this);
+        var color = active ? Colors.textBold : box.IsHover() ? Colors.textMain : Colors.textFaint;
+        Draw.Rect(x, y, width, 12, active ? Colors.buttonBoxNormal.fadeAlpha(0.35) : Colors.black);
+        Draw.Rect(x, y + 11, width, 1, active ? Colors.textBold : Colors.buttonBoxNormal.fadeAlpha(0.5));
+        Draw.Text(label, x + width / 2, y + 3, DB.pinch, color, align: TAlign.Center);
+        g.Pop();
+    }
+
+    private void RenderLobbyList(G g)
+    {
+        double x = RightX + 8;
+        double y = PanelY + 6;
+        double width = RightWidth - 16;
+        Draw.Text(Text("steamLobbies"), x, y, DB.thicket, Colors.textMain);
+        y += 14;
+
+        if (!SteamLobby.IsAvailable)
+        {
+            return;
+        }
+
+        if (g.time - lastLobbyRefresh > LobbyRefreshInterval)
+        {
+            lastLobbyRefresh = g.time;
+            SteamLobby.Refresh();
+        }
+
+        var lobbies = SteamLobby.Lobbies;
+        if (lobbies.Count == 0)
+        {
+            Draw.Text(Text(SteamLobby.IsRefreshing ? "searching" : "noLobbies"), x + width / 2, y + 40, DB.pinch, Colors.textFaint, align: TAlign.Center, maxWidth: width - 8);
+            return;
+        }
+
+        int rows = Math.Min(lobbies.Count, (int)((PanelY + PanelHeight - y - 4) / LobbyRowHeight));
+        for (int i = 0; i < rows; i++)
+        {
+            var entry = lobbies[i];
+            double rowY = y + i * LobbyRowHeight;
+            bool full = entry.Members >= NetConstants.MaxPlayers;
+            var box = g.Push(new UIKey(LobbyRowUK, i), new Rect(x, rowY, width, LobbyRowHeight - 1), onMouseDown: full ? null : this);
+            bool hover = !full && box.IsHover();
+            var accent = entry.IsFriend ? Colors.cheevoGold : Colors.textFaint;
+            Draw.Rect(x, rowY, width, LobbyRowHeight - 1, hover ? accent.fadeAlpha(0.2) : accent.fadeAlpha(0.07));
+            Draw.Rect(x, rowY, 2, LobbyRowHeight - 1, accent);
+
+            double textX = x + 6;
+            if (entry.IsFriend)
+            {
+                textX = Tag(Text("friendTag"), textX, rowY + 2, Colors.cheevoGold);
+            }
+            Draw.Text(entry.Host, textX, rowY + 4, DB.pinch, full ? Colors.textFaint : hover ? Colors.textBold : Colors.textMain, maxWidth: width - (textX - x) - 44);
+
+            double right = x + width - 4;
+            Draw.Text(Text("lobbyMembers", new { Count = entry.Members, Max = NetConstants.MaxPlayers }), right, rowY + 4, DB.pinch, full ? Colors.redd : Colors.textFaint, align: TAlign.Right);
+            if (entry.Locked)
+            {
+                Icons.Draw(Icons.Lock, right - 34, rowY, full ? Colors.textFaint : Colors.white);
+            }
+            g.Pop();
         }
     }
 
@@ -249,11 +399,16 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
         var client = ClientManager.Instance;
         double x = LeftX + 10;
         double y = PanelY + 42;
-        var status = client.IsHost
-            ? Text("hosting", new { Port = ServerManager.Instance.Port })
-            : Text("joined", new { Name = CrewRoster.NameOf(client.PlayerIndex) });
+        bool steamHost = client.IsHost && SteamLobby.IsActive;
+        var status = !client.IsHost ? Text("joined", new { Name = CrewRoster.NameOf(client.PlayerIndex) })
+            : steamHost ? Text("hostingSteam")
+            : Text("hosting", new { Port = ServerManager.Instance.Port });
         Icons.Draw(client.IsHost ? Icons.Outgoing : Icons.Incoming, x, y - 2);
-        Draw.Text(status, x + 12, y, DB.pinch, Colors.textBold);
+        double statusWidth = Draw.Text(status, x + 12, y, DB.pinch, Colors.textBold).w;
+        if (client.IsHost && password.Length > 0)
+        {
+            Icons.Draw(Icons.Lock, x + 14 + statusWidth, y - 4);
+        }
         y += 13;
 
         y = RenderRunConfig(x, y);
@@ -265,16 +420,33 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
             return;
         }
 
+        int shownAddresses = MaxSharedAddresses;
+        if (steamHost)
+        {
+            RenderSteamShare(g, x, y);
+            y += 11;
+            shownAddresses--;
+        }
+        else if (SteamLobby.Error is { } steamError)
+        {
+            Draw.Text(steamError, x, y, DB.pinch, Colors.redd, maxWidth: LeftWidth - 20);
+            y += 11;
+            shownAddresses--;
+        }
+
         if (shareAddresses.Count == 0)
         {
-            Draw.Text(Text("noShareAddress"), x, y, DB.pinch, Colors.textFaint, maxWidth: LeftWidth - 20);
+            if (!steamHost)
+            {
+                Draw.Text(Text("noShareAddress"), x, y, DB.pinch, Colors.textFaint, maxWidth: LeftWidth - 20);
+            }
             return;
         }
 
         int port = ServerManager.Instance.Port;
         double rowWidth = LeftWidth - 23 - EyeWidth;
         EyeButton(g, x + rowWidth + 3, y - 4);
-        for (int i = 0; i < Math.Min(MaxSharedAddresses, shareAddresses.Count); i++)
+        for (int i = 0; i < Math.Min(shownAddresses, shareAddresses.Count); i++)
         {
             var share = shareAddresses[i];
             var box = g.Push(new UIKey(ShareUK, i), new Rect(x - 2, y - 2, rowWidth + 2, 10), onMouseDown: this);
@@ -298,6 +470,26 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
             g.Pop();
             y += 11;
         }
+    }
+
+    private void RenderSteamShare(G g, double x, double y)
+    {
+        double rowWidth = LeftWidth - 20;
+        bool ready = SteamLobby.State == SteamLobbyState.Hosting;
+        var box = g.Push(InviteUK, new Rect(x - 2, y - 2, rowWidth + 2, 10), onMouseDown: ready ? this : null);
+        bool hover = ready && box.IsHover();
+        if (hover)
+        {
+            Draw.Rect(x - 2, y - 2, rowWidth + 2, 10, Colors.textFaint.fadeAlpha(0.15));
+        }
+
+        var visibility = CrewRoster.Settings.SteamFriendsOnly ? "steamFriends" : "steamPublic";
+        Draw.Text(Text(ready ? visibility : "creatingSteam"), x, y, DB.pinch, Colors.textFaint);
+        if (ready)
+        {
+            Draw.Text(Text("inviteFriends"), x + rowWidth - 2, y, DB.pinch, hover ? Colors.textBold : Colors.textMain, align: TAlign.Right);
+        }
+        g.Pop();
     }
 
     private static double RenderRunConfig(double x, double y)
@@ -410,28 +602,52 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
 
             bool canStart = blocker is null;
             var startColor = canStart ? Colors.buttonNewRunShiny : Colors.buttonInactive;
-            SharedArt.ButtonText(g, new Vec(cx - 128, Y), StartUK, Text("start"), startColor, startColor, inactive: !canStart, onMouseDown: this);
-            Button(g, new Vec(cx - 64, Y), LeaveUK, Text("leave"));
-            Button(g, new Vec(cx + 5, Y), CopyUK, Text(copiedTimer > 0 && copiedShare == 0 ? "copied" : "copy"), inactive: shareAddresses.Count == 0);
-            Button(g, new Vec(cx + 69, Y), BackUK, Text("back"));
+            double x = RowStart(cx, 3);
+            SharedArt.ButtonText(g, new Vec(x, Y), StartUK, Text("start"), startColor, startColor, inactive: !canStart, onMouseDown: this);
+            x += ButtonWidth + ButtonGap;
+            Button(g, new Vec(x, Y), LeaveUK, Text("leave"));
+            x += ButtonWidth + ButtonGap;
+            if (SteamLobby.IsActive)
+            {
+                Button(g, new Vec(x, Y), InviteUK, Text("invite"), inactive: SteamLobby.State != SteamLobbyState.Hosting);
+            }
+            else
+            {
+                Button(g, new Vec(x, Y), CopyUK, Text(copiedTimer > 0 && copiedShare == 0 ? "copied" : "copy"), inactive: shareAddresses.Count == 0);
+            }
+            BackButton(g, x + ButtonWidth + ButtonGap, Y);
             return;
         }
 
         if (client.IsConnected)
         {
+            double x = RowStart(cx, 2);
             bool isReady = CrewRoster.IsReady(client.PlayerIndex);
             var readyColor = isReady ? Colors.buttonBoxNormal : Colors.buttonNewRunShiny;
-            SharedArt.ButtonText(g, new Vec(cx - 128, Y), ReadyUK, Text(isReady ? "unready" : "ready"), readyColor, readyColor, onMouseDown: this);
-        }
-
-        if (client.Status != ConnectionStatus.Disconnected)
-        {
-            Button(g, new Vec(cx - 64, Y), LeaveUK, Text(client.IsConnected ? "leave" : "cancel"));
-            Button(g, new Vec(cx + 5, Y), BackUK, Text("back"));
+            SharedArt.ButtonText(g, new Vec(x, Y), ReadyUK, Text(isReady ? "unready" : "ready"), readyColor, readyColor, onMouseDown: this);
+            x += ButtonWidth + ButtonGap;
+            Button(g, new Vec(x, Y), LeaveUK, Text("leave"));
+            BackButton(g, x + ButtonWidth + ButtonGap, Y);
             return;
         }
 
-        Button(g, new Vec(cx - 30, Y), BackUK, Text("back"));
+        if (client.Status != ConnectionStatus.Disconnected || SteamLobby.IsBusy)
+        {
+            double x = RowStart(cx, 1);
+            Button(g, new Vec(x, Y), LeaveUK, Text("cancel"));
+            BackButton(g, x + ButtonWidth + ButtonGap, Y);
+            return;
+        }
+
+        BackButton(g, RowStart(cx, 0), Y);
+    }
+
+    private static double RowStart(double cx, int regularButtons) =>
+        Math.Round(cx - (regularButtons * (ButtonWidth + ButtonGap) + BackButtonWidth) / 2);
+
+    private void BackButton(G g, double x, double y)
+    {
+        WideButton.Render(g, new Vec(x, y), BackUK, Text("back"), BackButtonWidth, this);
     }
 
     private void TextField(G g, UK key, string label, StringBuilder text, Field field, double x, double y, double width = LeftWidth - 20)
@@ -445,7 +661,11 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
         Draw.Rect(rect.x, rect.y, rect.w, rect.h, Colors.black);
 
         line.Clear();
-        if (field == Field.Address && !active)
+        if (field == Field.Password && !CrewRoster.Settings.ShowAddresses)
+        {
+            line.Append('*', text.Length);
+        }
+        else if (field == Field.Address && !active)
         {
             line.Append(Shown(text.ToString()));
         }
@@ -458,9 +678,9 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
             line.Append('_');
         }
 
-        if (line.Length == 0 && field == Field.Name)
+        if (line.Length == 0 && field is Field.Name or Field.Password)
         {
-            Draw.Text(Text("namePlaceholder"), rect.x + 4, rect.y + 5, DB.pinch, Colors.textFaint.fadeAlpha(0.6));
+            Draw.Text(Text(field == Field.Name ? "namePlaceholder" : "passwordPlaceholder"), rect.x + 4, rect.y + 5, DB.pinch, Colors.textFaint.fadeAlpha(0.6));
         }
         else
         {
@@ -500,6 +720,12 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
         if (b.key == ChatFieldUK)
         {
             StartEditing(Field.Chat);
+            return;
+        }
+
+        if (b.key == PasswordFieldUK)
+        {
+            StartEditing(Field.Password);
             return;
         }
 
@@ -548,6 +774,32 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
         else if (b.key == CopyUK)
         {
             CopyShare(0);
+        }
+        else if (b.key == InviteUK)
+        {
+            SteamLobby.InviteFriends();
+        }
+        else if (b.key == RefreshUK)
+        {
+            lastLobbyRefresh = g.time;
+            SteamLobby.Refresh();
+        }
+        else if (b.key == VisibilityUK)
+        {
+            CrewRoster.Settings.SteamFriendsOnly = !CrewRoster.Settings.SteamFriendsOnly;
+            CrewRoster.SaveSettings();
+        }
+        else if (b.key is { } tabKey && tabKey.k == TabUK)
+        {
+            CrewRoster.Settings.UseSteam = tabKey.v == 1;
+            CrewRoster.SaveSettings();
+            error = null;
+            SteamLobby.ClearError();
+        }
+        else if (b.key is { } rowKey && rowKey.k == LobbyRowUK && rowKey.v < SteamLobby.Lobbies.Count)
+        {
+            error = null;
+            SteamLobby.Join(SteamLobby.Lobbies[rowKey.v].Id, password.ToString());
         }
         else if (b.key is { } shareKey && shareKey.k == ShareUK)
         {
@@ -614,19 +866,29 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
 
     private void Host()
     {
-        if (!TryParseAddress(out _, out int port))
+        bool steam = CrewRoster.Settings.UseSteam;
+        int port = NetConstants.DefaultPort;
+        if (!steam && !TryParseAddress(out _, out port))
         {
             return;
         }
 
-        if (!ServerManager.Instance.Start(port))
+        error = null;
+        SteamLobby.ClearError();
+        string roomPassword = password.ToString();
+        if (!ServerManager.Instance.Start(port, roomPassword) && !(steam && ServerManager.Instance.Start(0, roomPassword)))
         {
             error = Text("hostFailed", new { Port = port });
             return;
         }
 
+        port = ServerManager.Instance.Port;
         shareAddresses = HostAddresses.Find();
-        ClientManager.Instance.Connect("127.0.0.1", port);
+        ClientManager.Instance.Connect("127.0.0.1", port, roomPassword);
+        if (steam)
+        {
+            SteamLobby.Host(port, CrewRoster.Sanitize(name.ToString()), roomPassword.Length > 0, CrewRoster.Settings.SteamFriendsOnly);
+        }
     }
 
     private void Join()
@@ -635,7 +897,7 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
         {
             CrewRoster.Settings.Address = address.ToString();
             CrewRoster.SaveSettings();
-            ClientManager.Instance.Connect(host, port);
+            ClientManager.Instance.Connect(host, port, password.ToString());
         }
     }
 
@@ -701,14 +963,14 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
 
     private static void Leave()
     {
-        ClientManager.Instance.Disconnect();
         ServerManager.Instance.Stop();
+        ClientManager.Instance.Disconnect();
     }
 
     private void Close(G g)
     {
         StopEditing();
-        if (ClientManager.Instance.Status == ConnectionStatus.Connecting)
+        if (ClientManager.Instance.Status == ConnectionStatus.Connecting || SteamLobby.IsBusy)
         {
             Leave();
         }
@@ -743,6 +1005,7 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
         {
             Field.Name => (name, CrewRoster.MaxNameLength, (Func<char, bool>)CrewRoster.IsAllowedChar),
             Field.Chat => (chatDraft, CrewChat.MaxMessageLength, CrewChat.IsAllowedChar),
+            Field.Password => (password, NetConstants.MaxPasswordLength, IsPasswordChar),
             _ => (address, MaxAddressLength, IsAddressChar)
         };
 
@@ -767,6 +1030,8 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
     }
 
     private static bool IsAddressChar(char c) => char.IsLetterOrDigit(c) || c is '.' or ':' or '-';
+
+    private static bool IsPasswordChar(char c) => c is > ' ' and < (char)127;
 
     private void Button(G g, Vec position, UK key, string text, bool inactive = false)
     {

@@ -12,6 +12,7 @@ public static class StatePatches
     [HarmonyPostfix]
     public static void State_Update_Postfix(State __instance)
     {
+        SteamLobby.Pump();
         ServerManager.Instance.Poll();
         ClientManager.Instance.Poll();
         MapRoutePatches.ApplyPendingTravel(__instance);

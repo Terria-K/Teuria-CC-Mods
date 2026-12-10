@@ -10,6 +10,9 @@ public sealed class CrewSummaryRoute(RunSummaryRoute summaryRoute) : Route, OnMo
 
     private static readonly UK DoneUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
     private static readonly UK TipUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
+    private static readonly UK ShareUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
+
+    private const double ShareNoticeDuration = 4;
 
     private const double TipMaxWidth = 140;
 
@@ -57,6 +60,12 @@ public sealed class CrewSummaryRoute(RunSummaryRoute summaryRoute) : Route, OnMo
     private int tipId;
     private string? hoveredTip;
     private Rect hoveredRect;
+    private bool capturing;
+    private bool captureQueued;
+    private string shareFile = "";
+    private bool shareCopied;
+    private string? shareNotice;
+    private double shareNoticeTimer;
 
     public override bool GetShowCockpit() => false;
 
@@ -100,7 +109,7 @@ public sealed class CrewSummaryRoute(RunSummaryRoute summaryRoute) : Route, OnMo
 
     private void RenderTooltip()
     {
-        if (hoveredTip is not { } tip)
+        if (capturing || hoveredTip is not { } tip)
         {
             return;
         }
@@ -313,7 +322,65 @@ public sealed class CrewSummaryRoute(RunSummaryRoute summaryRoute) : Route, OnMo
     {
         var footer = Text("footer", new { Seed = summary.seed, Players = ranking.Length, Ship = Ship.GetName(summary.ship) });
         Draw.Text(footer, 10, 256, DB.pinch, Colors.textFaint);
+        shareNoticeTimer = Math.Max(0, shareNoticeTimer - g.dt);
+        if (capturing)
+        {
+            if (!captureQueued)
+            {
+                captureQueued = true;
+                SummaryShare.CaptureAfterFrame(shareFile, OnCaptured);
+            }
+            return;
+        }
+
+        if (shareNoticeTimer > 0 && shareNotice is not null)
+        {
+            Draw.Text(shareNotice, 345, 236, DB.pinch, Colors.textMain, align: TAlign.Right, outline: Colors.black);
+        }
+        SharedArt.ButtonText(g, new Vec(349, 244), ShareUK, Text("share"), onMouseDown: this);
         SharedArt.ButtonText(g, new Vec(413, 244), DoneUK, Text("done"), onMouseDown: this, autoFocus: true);
+    }
+
+    private void Share()
+    {
+        if (capturing)
+        {
+            return;
+        }
+
+        shareCopied = Clipboard.Set(ShareText());
+        shareFile = Path.Combine(SummaryShare.Folder, $"who-carried-{DateTime.Now:yyyyMMdd-HHmmss}.png");
+        capturing = true;
+        captureQueued = false;
+    }
+
+    private void OnCaptured(bool saved)
+    {
+        capturing = false;
+        shareNoticeTimer = ShareNoticeDuration;
+        string name = Path.GetFileName(shareFile);
+        shareNotice = (saved, shareCopied) switch
+        {
+            (true, true) => Text("shareDone", new { File = name }),
+            (true, false) => Text("shareSaved", new { File = name }),
+            (false, true) => Text("shareCopied"),
+            _ => Text("shareFailed")
+        };
+    }
+
+    private string ShareText()
+    {
+        var text = new System.Text.StringBuilder();
+        text.Append(Text("title")).Append(" - ").AppendLine(summary.won ? Text("victory") : Text("defeat"));
+        for (int i = 0; i < ranking.Length; i++)
+        {
+            int index = ranking[i];
+            text.Append(i + 1).Append(". ").Append(players[index].Name)
+                .Append(" - ").Append(Text(["roles", RoleOf(index)]))
+                .Append(" - ").Append(Format(players[index][StatKind.Damage])).Append(' ').AppendLine(Text("shareDamage"));
+        }
+        text.Append(Text("footer", new { Seed = summary.seed, Players = ranking.Length, Ship = Ship.GetName(summary.ship) }));
+        return text.ToString();
     }
 
     private void IconValue(G g, Spr? icon, string value, double x, double y, Color color, Func<string> tip)
@@ -398,6 +465,11 @@ public sealed class CrewSummaryRoute(RunSummaryRoute summaryRoute) : Route, OnMo
         if (b.key == DoneUK)
         {
             Leave(g);
+        }
+        else if (b.key == ShareUK)
+        {
+            Audio.Play(Event.Click);
+            Share();
         }
     }
 

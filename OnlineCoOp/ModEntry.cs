@@ -15,6 +15,7 @@ public sealed partial class ModEntry : SimpleMod
     internal IHarmony Harmony { get; }
     internal Spr PlayerCardSprite { get; }
     internal Spr PlayerCardGrilleSprite { get; }
+    internal Spr[] PingSprites { get; }
 
     internal ClientManager ClientManager { get; private set; }
     internal ServerManager ServerManager { get; private set; }
@@ -40,6 +41,8 @@ public sealed partial class ModEntry : SimpleMod
 
         PlayerCardSprite = helper.Content.Sprites.RegisterSprite(package.PackageRoot.GetRelativeFile("assets/player/bigcard.png")).Sprite;
         PlayerCardGrilleSprite = helper.Content.Sprites.RegisterSprite(package.PackageRoot.GetRelativeFile("assets/player/cardgriils.png")).Sprite;
+        PingSprites = [.. new[] { "low", "medium", "maybehigh", "high" }
+            .Select(level => helper.Content.Sprites.RegisterSprite(package.PackageRoot.GetRelativeFile($"assets/network/{level}.png")).Sprite)];
 
         helper.Utilities.Harmony.PatchAll(typeof(ModEntry).Assembly);
     }   

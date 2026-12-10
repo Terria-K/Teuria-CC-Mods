@@ -4,7 +4,7 @@
     <LangVersion>14</LangVersion>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <Version>1.0.0</Version>
+    <Version>0.0.1</Version>
     <GameExePath>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '../../../../CobaltCore.exe'))</GameExePath>
     <GameDllPath>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '../../../../CobaltCore.dll'))</GameDllPath>
     <ModLoaderPath>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '../../../'))</ModLoaderPath>
@@ -30,6 +30,18 @@
     <PackageReference Include="YamlDotNet" Version="16.3.0" />
     <PackageReference Include="EnumByNameSourceGenerator" Version="1.1.2" PrivateAssets="All" ExcludeAssets="runtime" />
   </ItemGroup>
+
+  <PropertyGroup>
+    <SteamworksDllPath>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', 'obj', 'Facepunch.Steamworks.Win64.dll'))</SteamworksDllPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="Facepunch.Steamworks.Win64" Private="False" HintPath="$(SteamworksDllPath)" />
+  </ItemGroup>
+
+  <Target Name="ExtractSteamworksDll" BeforeTargets="ResolveAssemblyReferences" Condition="!Exists('$(SteamworksDllPath)')">
+    <ExtractSingleFileApplicationResourceTask ExeInputPath="$(GameExePath)" ResourceName="Facepunch.Steamworks.Win64.dll" ResourceOutputPath="$(SteamworksDllPath)" />
+  </Target>
 
   <Target Name="UseAbsoluteGameDllReference" BeforeTargets="ResolveAssemblyReferences">
     <ItemGroup>

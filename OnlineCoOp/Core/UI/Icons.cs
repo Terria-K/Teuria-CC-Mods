@@ -23,6 +23,7 @@ public static class Icons
     public static readonly Spr? EyeOpenPressed = Find("buttons_eyeball_on_down");
     public static readonly Spr? EyeClosed = Find("buttons_eyeball_off");
     public static readonly Spr? EyeClosedPressed = Find("buttons_eyeball_off_down");
+    public static readonly Spr? Lock = Find("icons_char_lock");
 
     private static Spr? Find(string name) => Enum.TryParse<Spr>(name, out var sprite) ? sprite : null;
 
