@@ -35,6 +35,7 @@ public static class CoOpSession
     {
         CoOpRng.Reset(seed, localIndex);
         ActionCapture.ResetOutstanding();
+        CombatSync.ChecksumRequested = false;
         DialogueScriptSync.Reset();
         DialogueAdvanceSync.Reset();
         ChoiceVotes = null;
@@ -77,6 +78,7 @@ public static class CoOpSession
         PendingPicks.Clear();
         ChoiceVotes = null;
         CrewHands.Clear();
+        CombatSync.ChecksumRequested = false;
         EndTurnReleased = PendingEndTurn is not null;
     }
 

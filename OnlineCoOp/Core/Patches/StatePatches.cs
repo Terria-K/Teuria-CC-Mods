@@ -19,6 +19,7 @@ public static class StatePatches
         DialogueAdvanceSync.ApplyPending(MG.inst.g);
         ShopSync.Update(__instance);
         CrewHands.Update(__instance);
+        CombatSync.Update(__instance);
         CrewAssignment.UpdateAsHost(__instance);
     }
 }

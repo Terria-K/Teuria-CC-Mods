@@ -126,7 +126,7 @@ public static class CombatPatches
             CoOpSession.PendingEndTurn = null;
             __instance.QueueImmediate(turn);
         }
-        else if (!CoOpSession.EndTurnVoteSent && ActionCapture.Outstanding == 0 && __instance.currentCardAction is null && __instance.cardActions.Count == 0)
+        else if (!CoOpSession.EndTurnVoteSent && ActionCapture.Outstanding == 0 && CombatSync.IsSettled(__instance))
         {
             CoOpSession.EndTurnVoteSent = true;
             ClientManager.Instance.Send(ClientManager.Instance.Begin(PacketType.EndTurn));

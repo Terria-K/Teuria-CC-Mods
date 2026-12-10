@@ -51,6 +51,8 @@ chat:
   suggestedBy: "{{From}} suggests"
   peekTitle: "{{Name}}'s hand"
   peekHint: Click a card to suggest it. Tab for the next player, Esc to close.
+  resyncedSelf: Your game drifted from the host's. Restored the fight from the host.
+  resyncedOther: "{{Name}} drifted from the host. Restored their fight from the host."
 
 dialogue:
   voting: "Crew vote ({{Votes}}/{{Players}})"

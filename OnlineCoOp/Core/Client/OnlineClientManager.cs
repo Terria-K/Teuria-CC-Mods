@@ -241,6 +241,18 @@ public sealed class ClientManager
                 case PacketType.CardSuggestion:
                     CrewHands.ReceiveSuggestion(reader.GetByte(), reader.GetByte(), reader.GetInt(), reader.GetString());
                     break;
+                case PacketType.ChecksumRequest:
+                    CombatSync.ChecksumRequested = true;
+                    break;
+                case PacketType.ResyncRequest:
+                    CombatSync.SendSnapshot(MG.inst.g.state);
+                    break;
+                case PacketType.ResyncState:
+                    CombatSync.Apply(MG.inst.g.state, reader.GetRemainingBytesSpan());
+                    break;
+                case PacketType.SyncResult:
+                    CombatSync.Report(reader.GetByte());
+                    break;
                 case PacketType.ChoiceVotes:
                     DialogueSyncPatches.ReceiveVotes(reader);
                     break;

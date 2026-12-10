@@ -16,11 +16,14 @@ public sealed class ServerManager
     private readonly VoteBox<(int X, int Y)> mapVotes = new();
     private readonly VoteBox<int> choiceVotes = new();
     private readonly int[] combatReady = new int[NetConstants.MaxPlayers];
+    private readonly uint?[] checksums = new uint?[NetConstants.MaxPlayers];
     private int combatGo;
     private string choiceScript = "";
     private string advanceScript = "";
     private int advanceLine = -1;
     private int choiceLine = -1;
+    private bool syncing;
+    private int resyncMask;
     private NetManager? manager;
     private bool runStarted;
 
@@ -80,11 +83,14 @@ public sealed class ServerManager
     private void ResetRunState()
     {
         Array.Clear(combatReady);
+        Array.Clear(checksums);
         combatGo = 0;
         choiceVotes.Clear();
         choiceScript = "";
         choiceLine = -1;
         ForgetAdvance();
+        syncing = false;
+        resyncMask = 0;
     }
 
     public void Poll() => manager?.PollEvents();
@@ -141,9 +147,11 @@ public sealed class ServerManager
         endTurnVotes[index] = false;
         mapVotes.Remove(index);
         combatReady[index] = 0;
+        checksums[index] = null;
         choiceVotes.Remove(index);
         BroadcastLobby();
         TryResolveEndTurn();
+        TryFinishSync();
         ResolveMapVote();
         ResolveChoiceVote();
         TryStartCombat();
@@ -185,6 +193,13 @@ public sealed class ServerManager
                 break;
             case PacketType.DialogueAdvance:
                 RelayAdvance(sender, reader);
+                break;
+            case PacketType.Checksum when syncing:
+                checksums[sender] = reader.GetUInt();
+                TryFinishSync();
+                break;
+            case PacketType.ResyncState when sender == NetConstants.HostIndex && resyncMask != 0:
+                SendResync(reader);
                 break;
             case PacketType.ChoiceVote:
                 CastChoiceVote(sender, reader);
@@ -266,7 +281,9 @@ public sealed class ServerManager
         }
 
         Array.Clear(endTurnVotes);
-        Begin(PacketType.EndTurnResolved);
+        Array.Clear(checksums);
+        syncing = true;
+        Begin(PacketType.ChecksumRequest);
         manager!.SendToAll(writer, DeliveryMethod.ReliableOrdered);
     }
 
@@ -290,6 +307,73 @@ public sealed class ServerManager
         advanceLine = line;
         reader.SetPosition(start);
         Relay(PacketType.DialogueAdvance, sender, reader, null);
+    }
+
+    private void TryFinishSync()
+    {
+        if (!syncing || resyncMask != 0)
+        {
+            return;
+        }
+
+        for (int i = 0; i < slots.Length; i++)
+        {
+            if (slots[i] is not null && checksums[i] is null)
+            {
+                return;
+            }
+        }
+
+        int mismatched = 0;
+        if (slots[NetConstants.HostIndex] is { } host && checksums[NetConstants.HostIndex] is { } expected)
+        {
+            for (int i = 0; i < slots.Length; i++)
+            {
+                if (slots[i] is not null && checksums[i] != expected)
+                {
+                    mismatched |= 1 << i;
+                }
+            }
+
+            if (mismatched != 0)
+            {
+                ModEntry.Instance.Logger.LogWarning("Crew desynced (mask {mask}), asking the host for a snapshot", mismatched);
+                resyncMask = mismatched;
+                Begin(PacketType.ResyncRequest);
+                host.Send(writer, DeliveryMethod.ReliableOrdered);
+                return;
+            }
+        }
+
+        FinishSync(0);
+    }
+
+    private void SendResync(NetPacketReader reader)
+    {
+        int mask = resyncMask;
+        Begin(PacketType.ResyncState).Put(reader.GetRemainingBytesSpan());
+        for (int i = 0; i < slots.Length; i++)
+        {
+            if ((mask & (1 << i)) != 0)
+            {
+                slots[i]?.Send(writer, DeliveryMethod.ReliableOrdered);
+            }
+        }
+
+        FinishSync(mask);
+    }
+
+    private void FinishSync(int mismatched)
+    {
+        syncing = false;
+        resyncMask = 0;
+        Array.Clear(checksums);
+
+        Begin(PacketType.SyncResult).Put((byte)mismatched);
+        manager!.SendToAll(writer, DeliveryMethod.ReliableOrdered);
+
+        Begin(PacketType.EndTurnResolved);
+        manager!.SendToAll(writer, DeliveryMethod.ReliableOrdered);
     }
 
     private void CastChoiceVote(byte sender, NetPacketReader reader)
