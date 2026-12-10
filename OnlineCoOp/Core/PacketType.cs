@@ -11,6 +11,9 @@ public enum PacketType : byte
     EndTurn,
     EndTurnVotes,
     EndTurnResolved,
+    MapVote,
+    MapVotes,
+    MapTravel,
     LobbyConfig
 }
 

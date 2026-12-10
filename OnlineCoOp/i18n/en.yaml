@@ -34,3 +34,5 @@ lobby:
 combat:
   waitingForCrew: "Waiting for crew to end turn ({{Votes}}/{{Players}})"
 
+map:
+  voting: "Vote for the next destination ({{Votes}}/{{Players}})"

@@ -82,6 +82,20 @@ public static class ClientMessages
         }
     }
 
+    public static void MapVotes(NetPacketReader reader)
+    {
+        Array.Clear(CoOpSession.MapVotes);
+        for (int i = reader.GetByte(); i > 0; i--)
+        {
+            int player = reader.GetByte();
+            var node = new Vec(reader.GetInt(), reader.GetInt());
+            if (player < CoOpSession.MapVotes.Length)
+            {
+                CoOpSession.MapVotes[player] = node;
+            }
+        }
+    }
+
     public static void StatusDelta(NetPacketReader reader)
     {
         reader.GetByte();

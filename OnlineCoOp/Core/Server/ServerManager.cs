@@ -13,6 +13,7 @@ public sealed class ServerManager
     private readonly NetPeer?[] slots = new NetPeer?[NetConstants.MaxPlayers];
     private readonly string[] names = new string[NetConstants.MaxPlayers];
     private readonly bool[] endTurnVotes = new bool[NetConstants.MaxPlayers];
+    private readonly VoteBox<(int X, int Y)> mapVotes = new();
     private NetManager? manager;
     private bool runStarted;
 
@@ -65,6 +66,7 @@ public sealed class ServerManager
         Array.Clear(slots);
         Array.Clear(names);
         Array.Clear(endTurnVotes);
+        mapVotes.Clear();
     }
 
     public void Poll() => manager?.PollEvents();
@@ -119,8 +121,10 @@ public sealed class ServerManager
         slots[index] = null;
         names[index] = "";
         endTurnVotes[index] = false;
+        mapVotes.Remove(index);
         BroadcastLobby();
         TryResolveEndTurn();
+        ResolveMapVote();
     }
 
     private void OnReceive(NetPeer peer, NetPacketReader reader, byte channel, DeliveryMethod method)
@@ -136,6 +140,7 @@ public sealed class ServerManager
             case PacketType.StartRun when sender == NetConstants.HostIndex:
                 runStarted = true;
                 Array.Clear(endTurnVotes);
+                mapVotes.Clear();
                 Begin(PacketType.StartRun).Put((byte)PlayerCount);
                 writer.Put(reader.GetRemainingBytesSpan());
                 manager!.SendToAll(writer, DeliveryMethod.ReliableOrdered);
@@ -156,6 +161,10 @@ public sealed class ServerManager
             case PacketType.EndTurn:
                 endTurnVotes[sender] = true;
                 TryResolveEndTurn();
+                break;
+            case PacketType.MapVote:
+                mapVotes.Cast(sender, (reader.GetInt(), reader.GetInt()));
+                ResolveMapVote();
                 break;
         }
     }
@@ -209,6 +218,27 @@ public sealed class ServerManager
         Array.Clear(endTurnVotes);
         Begin(PacketType.EndTurnResolved);
         manager!.SendToAll(writer, DeliveryMethod.ReliableOrdered);
+    }
+
+    private void ResolveMapVote()
+    {
+        if (mapVotes.TryResolve(slots, out var destination))
+        {
+            Begin(PacketType.MapTravel).Put(destination.X);
+            writer.Put(destination.Y);
+        }
+        else
+        {
+            mapVotes.Write(Begin(PacketType.MapVotes), slots, WriteMapVote);
+        }
+
+        manager!.SendToAll(writer, DeliveryMethod.ReliableOrdered);
+    }
+
+    private static void WriteMapVote(NetDataWriter writer, (int X, int Y) node)
+    {
+        writer.Put(node.X);
+        writer.Put(node.Y);
     }
 
     private void BroadcastLobby()

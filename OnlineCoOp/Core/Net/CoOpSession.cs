@@ -16,6 +16,9 @@ public static class CoOpSession
 
     public static bool IsWaitingForCrew => PendingEndTurn is not null;
 
+    public static Vec?[] MapVotes { get; } = new Vec?[NetConstants.MaxPlayers];
+    public static Vec? PendingTravel { get; set; }
+
     public static void Begin(byte localIndex, int playerCount, uint seed, IReadOnlyList<(Deck Deck, byte Owner)> crew)
     {
         CoOpRng.Reset(seed, localIndex);
@@ -27,6 +30,8 @@ public static class CoOpSession
         EndTurnVotes = 0;
         PendingEndTurn = null;
         EndTurnReleased = false;
+        PendingTravel = null;
+        Array.Clear(MapVotes);
 
         RunDecks.Clear();
         LocalDecks.Clear();
@@ -47,6 +52,8 @@ public static class CoOpSession
     {
         IsActive = false;
         EndTurnVotes = 0;
+        PendingTravel = null;
+        Array.Clear(MapVotes);
         EndTurnReleased = PendingEndTurn is not null;
     }
 

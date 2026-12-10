@@ -154,6 +154,13 @@ public sealed class ClientManager
                 case PacketType.EndTurnResolved:
                     CoOpSession.ResolveEndTurn();
                     break;
+                case PacketType.MapVotes:
+                    ClientMessages.MapVotes(reader);
+                    break;
+                case PacketType.MapTravel:
+                    Array.Clear(CoOpSession.MapVotes);
+                    CoOpSession.PendingTravel = new Vec(reader.GetInt(), reader.GetInt());
+                    break;
             }
         }
         catch (Exception e)
