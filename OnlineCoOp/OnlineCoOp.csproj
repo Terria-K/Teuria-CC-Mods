@@ -16,7 +16,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ModFiles Include="assets/**/*" />
+    <ModFiles Include="assets/**/*.png" />
     <ModFiles Include="i18n/en.yaml*" />
   </ItemGroup>
 

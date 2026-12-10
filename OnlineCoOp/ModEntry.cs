@@ -13,6 +13,8 @@ public sealed partial class ModEntry : SimpleMod
     internal readonly ILocaleBoundNonNullLocalizationProvider<IReadOnlyList<string>> Localizations;
     internal static ModEntry Instance { get; private set; } = null!;
     internal IHarmony Harmony { get; }
+    internal Spr PlayerCardSprite { get; }
+    internal Spr PlayerCardGrilleSprite { get; }
 
     internal ClientManager ClientManager { get; private set; }
     internal ServerManager ServerManager { get; private set; }
@@ -35,6 +37,9 @@ public sealed partial class ModEntry : SimpleMod
         this.Localizations = new MissingPlaceholderLocalizationProvider<IReadOnlyList<string>>(
 			new CurrentLocaleOrEnglishLocalizationProvider<IReadOnlyList<string>>(this.AnyLocalizations)
 		);
+
+        PlayerCardSprite = helper.Content.Sprites.RegisterSprite(package.PackageRoot.GetRelativeFile("assets/player/bigcard.png")).Sprite;
+        PlayerCardGrilleSprite = helper.Content.Sprites.RegisterSprite(package.PackageRoot.GetRelativeFile("assets/player/cardgriils.png")).Sprite;
 
         helper.Utilities.Harmony.PatchAll(typeof(ModEntry).Assembly);
     }   

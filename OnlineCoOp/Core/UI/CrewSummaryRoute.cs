@@ -19,6 +19,10 @@ public sealed class CrewSummaryRoute(RunSummaryRoute summaryRoute) : Route, OnMo
     private const double CardWidth = 96;
     private const double CardHeight = 145;
     private const double CardGap = 4;
+    private const double WindowX = 4;
+    private const double WindowY = 16;
+    private const double WindowWidth = 88;
+    private const double WindowHeight = 125;
     private const double SourcesX = 310;
     private const double SourcesWidth = 162;
     private const double GivenY = 188;
@@ -147,59 +151,62 @@ public sealed class CrewSummaryRoute(RunSummaryRoute summaryRoute) : Route, OnMo
     {
         var stats = players[index];
         var color = CrewRoster.ColorOf(index);
+        var accent = rank == 0 ? Colors.cheevoGold : color;
+        var rankColor = Color.Lerp(accent, Colors.white, 0.6);
         double y = CardY;
+        double windowCenter = x + WindowX + WindowWidth / 2;
 
-        Draw.Rect(x - 1, y - 1, CardWidth + 2, CardHeight + 2, rank == 0 ? Colors.cheevoGold : color.fadeAlpha(0.6));
-        Draw.Rect(x, y, CardWidth, CardHeight, Colors.black.fadeAlpha(0.92));
-        Draw.Rect(x, y, CardWidth, 14, color.gain(0.45));
+        Draw.Rect(x + WindowX, y + WindowY, WindowWidth, WindowHeight, Colors.black.fadeAlpha(0.92));
+        Draw.Sprite(ModEntry.Instance.PlayerCardSprite, x - 1, y - 1, color: color);
+        Draw.Sprite(ModEntry.Instance.PlayerCardGrilleSprite, x + 90, y, color: color);
 
-        Draw.Rect(x + 2, y + 2, 11, 10, rank == 0 ? Colors.cheevoGold : Colors.black);
-        Draw.Text((rank + 1).ToString(), x + 7.5, y + 4, DB.pinch, rank == 0 ? Colors.black : Colors.textMain, align: TAlign.Center);
-        Draw.Text(Fit(stats.Name, CardWidth - 20), x + 16, y + 4, DB.pinch, Colors.textBold, outline: Colors.black);
+        Draw.Text(Fit(stats.Name, 78), x + 8, y + 4, DB.pinch, Colors.textBold, outline: Colors.black);
+        BigNumbers.Render(rank + 1, x + 7, y + 18, rankColor);
 
-        RenderCrew(g, stats.Crew, x + CardWidth / 2, y + 16);
+        RenderCrew(g, stats.Crew, windowCenter, y + 30, WindowWidth - 2);
 
         string roleKey = RoleOf(index);
         var role = Text(["roles", roleKey]);
-        var roleWidth = Draw.Text(role, 0, 0, DB.pinch, dontDraw: true).w + 8;
-        var roleRect = new Rect(x + (CardWidth - roleWidth) / 2, y + 51, roleWidth, 10);
+        double roleWidth = Math.Min(Draw.Text(role, 0, 0, DB.pinch, dontDraw: true).w + 8, WindowWidth);
+        var roleRect = new Rect(windowCenter - roleWidth / 2, y + 58, roleWidth, 10);
         Draw.Rect(roleRect.x, roleRect.y, roleRect.w, roleRect.h, color.gain(0.35));
-        Draw.Text(role, x + CardWidth / 2, y + 53, DB.pinch, Colors.textBold, align: TAlign.Center);
+        Draw.Text(role, windowCenter, y + 60, DB.pinch, Colors.textBold, align: TAlign.Center);
         Tip(g, roleRect, () => TipText(["roles", roleKey]));
 
         int damage = CountUp(stats[StatKind.Damage]);
-        Draw.Text(damage.ToString(), x + CardWidth / 2, y + 64, DB.stapler, Colors.textBold, align: TAlign.Center);
-        Draw.Text(Text("damageDealt"), x + CardWidth / 2, y + 81, DB.pinch, Colors.textFaint, align: TAlign.Center);
-        Tip(g, new Rect(x + 8, y + 63, CardWidth - 16, 26), () => TipText("damage", new
+        Draw.Text(damage.ToString(), windowCenter, y + 69, DB.stapler, Colors.textBold, align: TAlign.Center);
+        Draw.Text(Text("damageDealt"), windowCenter, y + 85, DB.pinch, Colors.textFaint, align: TAlign.Center);
+        Tip(g, new Rect(x + 8, y + 68, CardWidth - 16, 24), () => TipText("damage", new
         {
             Damage = Format(stats[StatKind.Damage]),
             Midrow = Format(stats.MidrowDamage),
             Best = Format(stats.BiggestHit)
         }));
 
-        int totalDamage = CrewStats.Total(StatKind.Damage);
-        int share = totalDamage == 0 ? 0 : (int)Math.Round(100.0 * stats[StatKind.Damage] / totalDamage);
-        IconValue(g, Icons.Attack, $"{share}%", x + 8, y + 92, Colors.textMain, () => TipText("share", new { Share = share }));
-        IconValue(g, Icons.Shield, Format(CountUp(stats[StatKind.Shield])), x + 50, y + 92, Colors.textMain, () => AmountTip("shield", stats[StatKind.Shield]));
-
-        Draw.Rect(x + 6, y + 102, CardWidth - 12, 1, color.fadeAlpha(0.4));
-
         double left = x + 8;
         double right = x + 50;
+        int totalDamage = CrewStats.Total(StatKind.Damage);
+        int share = totalDamage == 0 ? 0 : (int)Math.Round(100.0 * stats[StatKind.Damage] / totalDamage);
+        IconValue(g, Icons.Attack, $"{share}%", left, y + 94, Colors.textMain, () => TipText("share", new { Share = share }));
+        IconValue(g, Icons.Shield, Format(CountUp(stats[StatKind.Shield])), right, y + 94, Colors.textMain, () => AmountTip("shield", stats[StatKind.Shield]));
+
+        Draw.Rect(x + WindowX + 2, y + 103, WindowWidth - 4, 1, color.fadeAlpha(0.4));
+
         IconValue(g, Icons.Heal, Format(stats[StatKind.Healing]), left, y + 106, Colors.textFaint, () => AmountTip("healing", stats[StatKind.Healing]));
         IconValue(g, Icons.Energy, Format(stats[StatKind.Energy]), right, y + 106, Colors.textFaint, () => AmountTip("energy", stats[StatKind.Energy]));
-        IconValue(g, Icons.Buff, Format(stats[StatKind.Buffs]), left, y + 116, Colors.textFaint, () => AmountTip("buffs", stats[StatKind.Buffs]));
-        IconValue(g, Icons.Debuff, Format(stats[StatKind.Debuffs]), right, y + 116, Colors.textFaint, () => AmountTip("debuffs", stats[StatKind.Debuffs]));
-        IconValue(g, Icons.Drone, Format(stats.MidrowLaunched), left, y + 126, Colors.textFaint, () => TipText("launched", new { Amount = Format(stats.MidrowLaunched), Damage = Format(stats.MidrowDamage) }));
-        IconValue(g, Icons.Mine, Format(stats.MidrowCleared), right, y + 126, Colors.textFaint, () => AmountTip("cleared", stats.MidrowCleared));
-        IconValue(g, Icons.Cards, Format(stats.CardsPlayed), left, y + 136, Colors.textFaint, () => AmountTip("cards", stats.CardsPlayed));
-        IconValue(g, Icons.FinalBlow, Format(stats.FinalBlows), right, y + 136, Colors.textFaint, () => AmountTip("finalBlows", stats.FinalBlows));
+        IconValue(g, Icons.Buff, Format(stats[StatKind.Buffs]), left, y + 115, Colors.textFaint, () => AmountTip("buffs", stats[StatKind.Buffs]));
+        IconValue(g, Icons.Debuff, Format(stats[StatKind.Debuffs]), right, y + 115, Colors.textFaint, () => AmountTip("debuffs", stats[StatKind.Debuffs]));
+        IconValue(g, Icons.Drone, Format(stats.MidrowLaunched), left, y + 124, Colors.textFaint, () => TipText("launched", new { Amount = Format(stats.MidrowLaunched), Damage = Format(stats.MidrowDamage) }));
+        IconValue(g, Icons.Mine, Format(stats.MidrowCleared), right, y + 124, Colors.textFaint, () => AmountTip("cleared", stats.MidrowCleared));
+        IconValue(g, Icons.Cards, Format(stats.CardsPlayed), left, y + 133, Colors.textFaint, () => AmountTip("cards", stats.CardsPlayed));
+        IconValue(g, Icons.FinalBlow, Format(stats.FinalBlows), right, y + 133, Colors.textFaint, () => AmountTip("finalBlows", stats.FinalBlows));
     }
 
-    private void RenderCrew(G g, List<Deck> crew, double centerX, double y)
+    private void RenderCrew(G g, List<Deck> crew, double centerX, double y, double maxWidth)
     {
         const int PortraitWidth = 35;
-        double start = centerX - (crew.Count * (PortraitWidth + 2) - 2) / 2.0;
+        double step = crew.Count <= 1 ? 0 : Math.Min(PortraitWidth + 2, (maxWidth - PortraitWidth) / (crew.Count - 1));
+        double start = centerX - (step * (crew.Count - 1) + PortraitWidth) / 2.0;
         for (int i = 0; i < crew.Count; i++)
         {
             var deck = crew[i];
@@ -208,9 +215,10 @@ public sealed class CrewSummaryRoute(RunSummaryRoute summaryRoute) : Route, OnMo
                 character = new Character { type = deck.Key(), deckType = deck };
                 portraits[deck] = character;
             }
-            int px = (int)(start + i * (PortraitWidth + 2));
+            int px = (int)(start + i * step);
             character.Render(g, px, (int)y, mini: true, showDialogue: false, showTooltips: false);
-            Tip(g, new Rect(px, y, PortraitWidth, 33), () => Character.GetDisplayName(deck, g.state));
+            double tipWidth = i == crew.Count - 1 ? PortraitWidth : Math.Min(PortraitWidth, step);
+            Tip(g, new Rect(px, y, tipWidth, 33), () => Character.GetDisplayName(deck, g.state));
         }
     }
 
