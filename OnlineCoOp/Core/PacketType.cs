@@ -23,4 +23,5 @@ public static class NetConstants
     public const int DefaultPort = 7778;
     public const int MaxPlayers = 3;
     public const byte HostIndex = 0;
+    public const double EnemyScalingPerExtraPlayer = 0.75;
 }

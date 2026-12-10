@@ -19,6 +19,8 @@ public static class CoOpSession
     public static Vec?[] MapVotes { get; } = new Vec?[NetConstants.MaxPlayers];
     public static Vec? PendingTravel { get; set; }
 
+    public static double EnemyScaling => 1.0 + NetConstants.EnemyScalingPerExtraPlayer * (PlayerCount - 1);
+
     public static void Begin(byte localIndex, int playerCount, uint seed, IReadOnlyList<(Deck Deck, byte Owner)> crew)
     {
         CoOpRng.Reset(seed, localIndex);
