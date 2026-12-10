@@ -3,7 +3,7 @@ using Newtonsoft.Json;
 
 namespace Teuria.OnlineCoOp;
 
-public sealed record QueuedActions(bool Immediate, List<CardAction> Actions);
+public sealed record QueuedActions(bool Immediate, List<CardAction> Actions, string? Source = null, int SourceDeck = 0);
 
 public static class NetCodec
 {

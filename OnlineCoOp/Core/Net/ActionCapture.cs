@@ -10,6 +10,8 @@ public static class ActionCapture
     private static readonly List<(Status Status, int Delta)> statusDeltas = [];
     private static int depth;
     private static SharedRngs sharedRngs;
+    private static string? captureSource;
+    private static int captureSourceDeck;
 
     public static bool IsCapturing => depth > 0;
 
@@ -19,7 +21,7 @@ public static class ActionCapture
 
     public static void Acknowledge() => Outstanding = Math.Max(0, Outstanding - 1);
 
-    public static void Begin(State state)
+    public static void Begin(State state, Card? source = null)
     {
         if (!CoOpSession.IsActive || !ClientManager.Instance.IsConnected)
         {
@@ -32,6 +34,8 @@ public static class ActionCapture
         }
 
         sharedRngs = CoOpRng.Isolate(state);
+        captureSource = source?.GetLocName();
+        captureSourceDeck = source is null ? 0 : (int)source.GetMeta().deck;
         captured.Clear();
         statusSnapshot.Clear();
         foreach (var (status, amount) in state.ship.statusEffects)
@@ -70,7 +74,7 @@ public static class ActionCapture
 
         if (action is not null)
         {
-            captured.Add(new QueuedActions(immediate, [action]));
+            captured.Add(new QueuedActions(immediate, [action], captureSource, captureSourceDeck));
         }
 
         return true;
@@ -85,7 +89,7 @@ public static class ActionCapture
 
         if (actions is not null)
         {
-            captured.Add(new QueuedActions(immediate, [.. actions]));
+            captured.Add(new QueuedActions(immediate, [.. actions], captureSource, captureSourceDeck));
         }
 
         return true;

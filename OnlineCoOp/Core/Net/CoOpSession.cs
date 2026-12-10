@@ -56,6 +56,7 @@ public static class CoOpSession
         RunDecks.Clear();
         LocalDecks.Clear();
         Owners.Clear();
+        CrewStats.Begin(seed, crew);
 
         foreach (var (deck, owner) in crew)
         {

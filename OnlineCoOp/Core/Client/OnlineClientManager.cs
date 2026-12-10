@@ -125,6 +125,7 @@ public sealed class ClientManager
             int index = reader.GetByte();
             CrewRoster.Set(index, reader.GetString());
         }
+        CrewStats.RefreshNames();
 
         if (announceRoster)
         {

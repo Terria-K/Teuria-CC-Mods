@@ -58,3 +58,65 @@ dialogue:
   voting: "Crew vote ({{Votes}}/{{Players}})"
   voteLine: "{{Name}}: {{Choice}}"
   waitingForHost: Waiting for the host's story to catch up...
+
+summary:
+  title: WHO CARRIED?
+  victory: VICTORY
+  defeat: DEFEAT
+  damageDealt: DAMAGE DEALT
+  topSources: TOP SOURCES
+  biggestHit: "best hit {{Amount}}"
+  otherSource: Other effects
+  noDamage: No damage dealt
+  givenTitle: CONTRIBUTION TO THE SHIP
+  footer: "Seed {{Seed}} - {{Players}} players - {{Ship}}"
+  done: DONE
+
+  given:
+    Shield: Shield
+    Healing: Healing
+    Energy: Energy
+    Buffs: Buffs
+    Debuffs: Debuffs
+
+  tips:
+    turns: Combat turns the crew took this run.
+    hullLost: Hull damage the ship took this run.
+    crewDamage: Damage the whole crew dealt to enemy hull and shields.
+    time: How long the run lasted.
+    damage: "{{Damage}} damage to enemy hull and shields, {{Midrow}} of it from midrow objects. Best single hit: {{Best}}."
+    share: "{{Share}}% of all the damage the crew dealt."
+    shield: "{{Amount}} shield and temp shield given to the ship."
+    healing: "{{Amount}} hull repaired."
+    energy: "{{Amount}} energy granted to the crew."
+    buffs: "{{Amount}} stacks of helpful statuses put on the ship."
+    debuffs: "{{Amount}} stacks of harmful statuses put on enemies."
+    launched: "{{Amount}} drones, missiles and other midrow objects launched. They dealt {{Damage}} damage."
+    cleared: "{{Amount}} enemy midrow objects destroyed."
+    cards: "{{Amount}} cards played."
+    finalBlows: "{{Amount}} enemies finished off."
+
+    given:
+      Shield: Shield and temp shield each pilot gave to the ship.
+      Healing: Hull each pilot repaired.
+      Energy: Energy each pilot granted to the crew.
+      Buffs: Helpful status stacks each pilot put on the ship.
+      Debuffs: Harmful status stacks each pilot put on enemies.
+
+    roles:
+      heavyHitter: Dealt the biggest share of the crew's damage.
+      protector: Gave the biggest share of the ship's shields.
+      medic: Repaired the biggest share of the hull.
+      enabler: Put the biggest share of helpful statuses on the ship.
+      engineer: Granted the biggest share of the crew's energy.
+      disruptor: Put the biggest share of harmful statuses on enemies.
+      passenger: Along for the ride.
+
+  roles:
+    heavyHitter: GUNNER
+    protector: SHIELD OFFICER
+    medic: HULL MECHANIC
+    enabler: TACTICIAN
+    engineer: REACTOR TECH
+    disruptor: SABOTEUR
+    passenger: STOWAWAY

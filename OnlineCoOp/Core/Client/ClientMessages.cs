@@ -63,6 +63,8 @@ public static class ClientMessages
             return;
         }
 
+        CrewStats.OnBatch(sender, batch);
+
         foreach (var queued in batch)
         {
             var actions = fromSelf ? queued.Actions : queued.Actions.FindAll(a => !IsLocalOnly(a));

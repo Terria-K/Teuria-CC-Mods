@@ -35,7 +35,7 @@ public static class CombatPatches
     [HarmonyPatch(typeof(Combat), nameof(Combat.TryPlayCard))]
     [HarmonyPriority(Priority.First)]
     [HarmonyPrefix]
-    public static void BeginCardCapture(State s) => ActionCapture.Begin(s);
+    public static void BeginCardCapture(State s, Card card) => ActionCapture.Begin(s, card);
 
     [HarmonyPatch(typeof(Combat), nameof(Combat.DrawCards))]
     [HarmonyPriority(Priority.First)]
@@ -79,19 +79,35 @@ public static class CombatPatches
 
     [HarmonyPatch(typeof(Combat), nameof(Combat.Queue), typeof(CardAction))]
     [HarmonyPrefix]
-    public static bool Queue_Prefix(CardAction __0) => !ActionCapture.TryCapture(false, __0);
+    public static bool Queue_Prefix(CardAction __0)
+    {
+        CrewStats.Inherit(__0);
+        return !ActionCapture.TryCapture(false, __0);
+    }
 
     [HarmonyPatch(typeof(Combat), nameof(Combat.Queue), typeof(IEnumerable<CardAction>))]
     [HarmonyPrefix]
-    public static bool QueueMany_Prefix(IEnumerable<CardAction> __0) => !ActionCapture.TryCapture(false, __0);
+    public static bool QueueMany_Prefix(IEnumerable<CardAction> __0)
+    {
+        CrewStats.Inherit(__0);
+        return !ActionCapture.TryCapture(false, __0);
+    }
 
     [HarmonyPatch(typeof(Combat), nameof(Combat.QueueImmediate), typeof(CardAction))]
     [HarmonyPrefix]
-    public static bool QueueImmediate_Prefix(CardAction __0) => !ActionCapture.TryCapture(true, __0);
+    public static bool QueueImmediate_Prefix(CardAction __0)
+    {
+        CrewStats.Inherit(__0);
+        return !ActionCapture.TryCapture(true, __0);
+    }
 
     [HarmonyPatch(typeof(Combat), nameof(Combat.QueueImmediate), typeof(IEnumerable<CardAction>))]
     [HarmonyPrefix]
-    public static bool QueueImmediateMany_Prefix(IEnumerable<CardAction> __0) => !ActionCapture.TryCapture(true, __0);
+    public static bool QueueImmediateMany_Prefix(IEnumerable<CardAction> __0)
+    {
+        CrewStats.Inherit(__0);
+        return !ActionCapture.TryCapture(true, __0);
+    }
 
     [HarmonyPatch(typeof(Combat), nameof(Combat.Make))]
     [HarmonyPostfix]
