@@ -12,6 +12,7 @@ public sealed class ServerManager
     private readonly NetDataWriter writer = new();
     private readonly NetPeer?[] slots = new NetPeer?[NetConstants.MaxPlayers];
     private readonly string[] names = new string[NetConstants.MaxPlayers];
+    private readonly bool[] departed = new bool[NetConstants.MaxPlayers];
     private readonly bool[] endTurnVotes = new bool[NetConstants.MaxPlayers];
     private readonly VoteBox<(int X, int Y)> mapVotes = new();
     private readonly VoteBox<int> choiceVotes = new();
@@ -124,6 +125,7 @@ public sealed class ServerManager
         }
 
         slots[index] = peer;
+        departed[index] = false;
         names[index] = peer.Tag as string ?? "";
         peer.Tag = (byte)index;
         ModEntry.Instance.Logger.LogInformation("Player {index} connected from {endpoint}", index, peer);
@@ -145,6 +147,10 @@ public sealed class ServerManager
         slots[index] = null;
         names[index] = "";
         endTurnVotes[index] = false;
+        if (runStarted && index != NetConstants.HostIndex)
+        {
+            AnnounceDeparture(index);
+        }
         mapVotes.Remove(index);
         combatReady[index] = 0;
         checksums[index] = null;
@@ -169,12 +175,30 @@ public sealed class ServerManager
         {
             case PacketType.StartRun when sender == NetConstants.HostIndex:
                 runStarted = true;
+                Array.Clear(departed);
                 Array.Clear(endTurnVotes);
                 mapVotes.Clear();
                 ResetRunState();
                 Begin(PacketType.StartRun).Put((byte)PlayerCount);
                 writer.Put(reader.GetRemainingBytesSpan());
                 manager!.SendToAll(writer, DeliveryMethod.ReliableOrdered);
+                break;
+            case PacketType.DeckSnapshot when sender != NetConstants.HostIndex:
+                if (slots[NetConstants.HostIndex] is { } hostPeer)
+                {
+                    Begin(PacketType.DeckSnapshot).Put(sender);
+                    writer.Put(reader.GetRemainingBytesSpan());
+                    hostPeer.Send(writer, DeliveryMethod.ReliableOrdered);
+                }
+                break;
+            case PacketType.Abandon when runStarted && sender == NetConstants.HostIndex:
+                runStarted = false;
+                Begin(PacketType.ShipLost);
+                manager!.SendToAll(writer, DeliveryMethod.ReliableOrdered, peer);
+                break;
+            case PacketType.Abandon when runStarted:
+                AnnounceDeparture(sender);
+                manager!.DisconnectPeer(peer);
                 break;
             case PacketType.Hello:
                 names[sender] = CrewRoster.Sanitize(reader.GetString());
@@ -284,6 +308,19 @@ public sealed class ServerManager
         Array.Clear(checksums);
         syncing = true;
         Begin(PacketType.ChecksumRequest);
+        manager!.SendToAll(writer, DeliveryMethod.ReliableOrdered);
+    }
+
+    private void AnnounceDeparture(byte index)
+    {
+        if (departed[index])
+        {
+            return;
+        }
+
+        departed[index] = true;
+        ModEntry.Instance.Logger.LogInformation("Player {index} left the run, handing their crew to the host", index + 1);
+        Begin(PacketType.CrewLeft).Put(index);
         manager!.SendToAll(writer, DeliveryMethod.ReliableOrdered);
     }
 

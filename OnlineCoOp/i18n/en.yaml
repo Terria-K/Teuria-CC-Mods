@@ -47,6 +47,9 @@ chat:
   joined: "{{Name}} joined the crew."
   left: "{{Name}} left the crew."
   renamed: "{{Old}} is now {{Name}}."
+  crewLeft: "{{Name}} left the run. {{Host}} takes over their crew and cards."
+  hostAbandoned: The host abandoned the run. The ship is going down!
+  hostLost: Lost contact with the host. The ship is going down!
   suggestion: "{{From}} suggests {{To}} play {{Card}}"
   suggestedBy: "{{From}} suggests"
   peekTitle: "{{Name}}'s hand"

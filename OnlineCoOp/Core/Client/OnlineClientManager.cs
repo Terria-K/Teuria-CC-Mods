@@ -99,12 +99,17 @@ public sealed class ClientManager
         };
 
         ModEntry.Instance.Logger.LogInformation("Disconnected from host: {reason}", info.Reason);
+        bool hostLost = CoOpSession.IsActive && info.Reason != DisconnectReason.DisconnectPeerCalled;
         server = null;
         Status = ConnectionStatus.Disconnected;
         LobbyPlayerCount = 0;
         CrewRoster.Clear();
         CrewAssignment.Clear();
         CoOpSession.End();
+        if (hostLost)
+        {
+            CrewHandover.ExplodeShip(MG.inst.g, "hostLost");
+        }
     }
 
     private void ReadLobby(NetPacketReader reader)
@@ -181,6 +186,15 @@ public sealed class ClientManager
                     break;
                 case PacketType.Lobby:
                     ReadLobby(reader);
+                    break;
+                case PacketType.DeckSnapshot:
+                    CrewHandover.ReceiveBackup(reader.GetByte(), reader.GetRemainingBytesSpan());
+                    break;
+                case PacketType.CrewLeft:
+                    CrewHandover.OnCrewLeft(MG.inst.g.state, reader.GetByte());
+                    break;
+                case PacketType.ShipLost:
+                    CrewHandover.ExplodeShip(MG.inst.g, "hostAbandoned");
                     break;
                 case PacketType.LobbyConfig:
                     reader.GetByte();

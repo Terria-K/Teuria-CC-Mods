@@ -21,6 +21,7 @@ public static class StatePatches
         CrewHands.Update(__instance);
         CombatSync.Update(__instance);
         CrewAssignment.UpdateAsHost(__instance);
+        CrewHandover.Update(__instance);
     }
 }
 

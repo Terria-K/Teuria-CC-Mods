@@ -56,6 +56,7 @@ public static class CoOpSession
         RunDecks.Clear();
         LocalDecks.Clear();
         Owners.Clear();
+        CrewHandover.Reset();
         CrewStats.Begin(seed, crew);
 
         foreach (var (deck, owner) in crew)
@@ -97,6 +98,23 @@ public static class CoOpSession
         EndTurnVotes = 0;
         EndTurnVoteSent = false;
         EndTurnReleased = true;
+    }
+
+    public static void TransferToHost(byte player)
+    {
+        foreach (var (deck, owner) in Owners.ToList())
+        {
+            if (owner != player)
+            {
+                continue;
+            }
+
+            Owners[deck] = NetConstants.HostIndex;
+            if (LocalIndex == NetConstants.HostIndex)
+            {
+                LocalDecks.Add(deck);
+            }
+        }
     }
 
     public static bool IsForeignCard(Card card) => IsForeignDeck(card.GetMeta().deck);

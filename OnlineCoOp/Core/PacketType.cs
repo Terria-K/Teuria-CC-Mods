@@ -35,7 +35,11 @@ public enum PacketType : byte
     DialogueScript,
     DialogueAdvance,
     HullDelta,
-    LobbyConfig
+    LobbyConfig,
+    DeckSnapshot,
+    Abandon,
+    CrewLeft,
+    ShipLost
 }
 
 public static class NetConstants

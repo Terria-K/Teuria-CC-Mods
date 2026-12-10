@@ -25,6 +25,19 @@ public static class CrewHands
         Suggestion = null;
     }
 
+    public static void Forget(int player)
+    {
+        if (player < hands.Length)
+        {
+            hands[player] = null;
+        }
+
+        if (Suggestion is { } suggestion && suggestion.From == player)
+        {
+            Suggestion = null;
+        }
+    }
+
     public static IReadOnlyList<Card>? HandOf(int player)
     {
         return handCombat[player] == CoOpSession.CombatIndex ? hands[player] : null;
