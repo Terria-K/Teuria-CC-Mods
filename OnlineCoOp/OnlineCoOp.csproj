@@ -5,10 +5,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <Version>1.0.0</Version>
-    <GameExePath>../../../../CobaltCore.exe</GameExePath>
-    <GameDllPath>../../../../CobaltCore.dll</GameDllPath>
-    <ModLoaderPath>../../../</ModLoaderPath>
-    <ProjectDir>$(MSBuildProjectDirectory)\</ProjectDir>
+    <GameExePath>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '../../../../CobaltCore.exe'))</GameExePath>
+    <GameDllPath>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '../../../../CobaltCore.dll'))</GameDllPath>
+    <ModLoaderPath>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '../../../'))</ModLoaderPath>
+    <ProjectDir>$([MSBuild]::EnsureTrailingSlash('$(MSBuildProjectDirectory)'))</ProjectDir>
   </PropertyGroup>
 
   <ItemGroup>
@@ -30,6 +30,14 @@
     <PackageReference Include="YamlDotNet" Version="16.3.0" />
     <PackageReference Include="EnumByNameSourceGenerator" Version="1.1.2" PrivateAssets="All" ExcludeAssets="runtime" />
   </ItemGroup>
+
+  <Target Name="UseAbsoluteGameDllReference" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <Reference Condition="'%(Identity)' == 'CobaltCore'">
+        <HintPath>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath.Replace(`\`, `/`))', 'CobaltCore.dll'))</HintPath>
+      </Reference>
+    </ItemGroup>
+  </Target>
 
   <PropertyGroup>
     <PathMap>$(MSBuildProjectDirectory)=Teuria.OnlineCoOp</PathMap>
