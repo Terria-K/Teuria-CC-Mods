@@ -37,6 +37,7 @@ combat:
 
 map:
   voting: "Vote for the next destination ({{Votes}}/{{Players}})"
+  tied: "Tied vote! Someone must change their pick to set a course."
   waitingForHost: Waiting for the host's ship to arrive...
 
 chat:

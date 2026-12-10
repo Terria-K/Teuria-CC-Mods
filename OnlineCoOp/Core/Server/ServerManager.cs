@@ -14,7 +14,7 @@ public sealed class ServerManager
     private readonly string[] names = new string[NetConstants.MaxPlayers];
     private readonly bool[] departed = new bool[NetConstants.MaxPlayers];
     private readonly bool[] endTurnVotes = new bool[NetConstants.MaxPlayers];
-    private readonly VoteBox<(int X, int Y)> mapVotes = new();
+    private readonly VoteBox<(int X, int Y)> mapVotes = new(breakTies: false);
     private readonly VoteBox<int> choiceVotes = new();
     private readonly int[] combatReady = new int[NetConstants.MaxPlayers];
     private readonly uint?[] checksums = new uint?[NetConstants.MaxPlayers];

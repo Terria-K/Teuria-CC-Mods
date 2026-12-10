@@ -75,11 +75,12 @@ public static class MapRoutePatches
             Draw.Text(label.ToString(), pos.x, pos.y - 22, DB.pinch, color, align: TAlign.Center, outline: Colors.black);
         }
 
+        bool tied = voted >= CoOpSession.PlayerCount && IsTied(votes);
         var status = ModEntry.Instance.Localizations.Localize(
-            ["map", "voting"],
+            ["map", tied ? "tied" : "voting"],
             new { Votes = voted, Players = CoOpSession.PlayerCount }
         );
-        Draw.Text(status, G.screenSize.x / 2.0, 4.0, DB.pinch, Colors.textMain, align: TAlign.Center, outline: Colors.black);
+        Draw.Text(status, G.screenSize.x / 2.0, 4.0, DB.pinch, tied ? Colors.downside : Colors.textMain, align: TAlign.Center, outline: Colors.black);
     }
 
     public static void ApplyPendingTravel(State state)
@@ -106,6 +107,31 @@ public static class MapRoutePatches
     {
         var name = CrewRoster.NameOf(player);
         return name.Length <= 8 ? name : string.Concat(name.AsSpan(0, 7), "..");
+    }
+
+    private static bool IsTied(Vec?[] votes)
+    {
+        int best = 0;
+        int leaders = 0;
+        for (int i = 0; i < votes.Length; i++)
+        {
+            if (votes[i] is not { } node || IndexOfFirstVoteFor(node) != i)
+            {
+                continue;
+            }
+
+            int count = votes.Count(v => v == node);
+            if (count > best)
+            {
+                best = count;
+                leaders = 1;
+            }
+            else if (count == best)
+            {
+                leaders++;
+            }
+        }
+        return leaders > 1;
     }
 
     private static int IndexOfFirstVoteFor(Vec node)

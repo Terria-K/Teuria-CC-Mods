@@ -3,7 +3,7 @@ using LiteNetLib.Utils;
 
 namespace Teuria.OnlineCoOp.TheServer;
 
-public sealed class VoteBox<T> where T : struct
+public sealed class VoteBox<T>(bool breakTies = true) where T : struct
 {
     private readonly T?[] votes = new T?[NetConstants.MaxPlayers];
     private readonly Dictionary<T, int> tally = [];
@@ -57,6 +57,11 @@ public sealed class VoteBox<T> where T : struct
             {
                 leaders.Add(option);
             }
+        }
+
+        if (leaders.Count > 1 && !breakTies)
+        {
+            return false;
         }
 
         winner = leaders[Random.Shared.Next(leaders.Count)];
