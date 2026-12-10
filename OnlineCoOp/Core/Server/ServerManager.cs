@@ -147,6 +147,9 @@ public sealed class ServerManager
             case PacketType.Actions:
                 Relay(PacketType.Actions, sender, reader, null);
                 break;
+            case PacketType.LobbyConfig when sender == NetConstants.HostIndex:
+                Relay(type, sender, reader, peer);
+                break;
             case PacketType.StatusDelta:
                 Relay(type, sender, reader, peer);
                 break;

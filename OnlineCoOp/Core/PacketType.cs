@@ -10,7 +10,8 @@ public enum PacketType : byte
     StatusDelta,
     EndTurn,
     EndTurnVotes,
-    EndTurnResolved
+    EndTurnResolved,
+    LobbyConfig
 }
 
 public static class NetConstants

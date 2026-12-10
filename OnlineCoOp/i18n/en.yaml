@@ -23,6 +23,11 @@ lobby:
   waitingForHost: Waiting for the host to start the run...
   needCrew: Pick crew members and an unlocked ship before starting.
   needPlayers: Waiting for another player to join.
+  needAssignment: Every pilot needs at least one crew member.
+  reassignHint: Click a portrait to pass it to the next pilot.
+  ship: Ship
+  difficulty: Difficulty
+  configUnknown: Waiting for the host's setup...
   hostFailed: "Could not open port {{Port}}. Is it already in use?"
   invalidAddress: "Enter an address like 127.0.0.1:7778"
 

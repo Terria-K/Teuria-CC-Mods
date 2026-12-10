@@ -23,6 +23,7 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
     private static readonly UK StartUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
     private static readonly UK LeaveUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
     private static readonly UK BackUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
+    private static readonly UK PortraitUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
 
     private const int MaxAddressLength = 64;
     private const double PanelY = 31;
@@ -40,6 +41,7 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
     private static readonly StringBuilder name = new(CrewRoster.Settings.Name);
     private static readonly StringBuilder line = new();
 
+    private readonly Dictionary<Deck, Character> portraits = [];
     private Field editing;
     private string? error;
 
@@ -140,10 +142,32 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
         Draw.Text(status, x + 12, y, DB.pinch, Colors.textBold);
         y += 13;
 
+        y = RenderRunConfig(x, y);
+
         if (!client.IsHost)
         {
             Draw.Text(Text("waitingForHost"), x, y + 2, DB.pinch, Colors.textFaint, maxWidth: LeftWidth - 20);
         }
+    }
+
+    private static double RenderRunConfig(double x, double y)
+    {
+        double right = x + LeftWidth - 20;
+        if (!CrewAssignment.IsKnown)
+        {
+            Draw.Text(Text("configUnknown"), x, y, DB.pinch, Colors.textFaint);
+            return y + 12;
+        }
+
+        Draw.Text(Text("ship"), x, y, DB.pinch, Colors.textFaint);
+        var ship = CrewAssignment.Ship.Length == 0 ? "?" : Ship.GetName(CrewAssignment.Ship);
+        Draw.Text(ship, right, y, DB.pinch, Colors.textBold, align: TAlign.Right);
+        y += 10;
+
+        var difficulty = NewRunOptions.difficulties.ElementAtOrDefault(CrewAssignment.Difficulty) ?? NewRunOptions.difficulties[0];
+        Draw.Text(Text("difficulty"), x, y, DB.pinch, Colors.textFaint);
+        Draw.Text(Loc.T(difficulty.locKey), right, y, DB.pinch, difficulty.color, align: TAlign.Right);
+        return y + 13;
     }
 
     private void RenderRoster(G g)
@@ -179,6 +203,36 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
             {
                 Tag(Text("youTag"), tagX, slotY + 18, Colors.textBold);
             }
+
+            RenderPortraits(g, CrewAssignment.DecksOf(i), x + RightWidth - 18, slotY + 1, client.IsHost);
+        }
+
+        if (client.IsHost && CrewAssignment.PresentPlayers.Count > 1)
+        {
+            Draw.Text(Text("reassignHint"), RightX + RightWidth / 2, PanelY + PanelHeight - 11, DB.pinch, Colors.textFaint, align: TAlign.Center);
+        }
+    }
+
+    private void RenderPortraits(G g, List<Deck> decks, double right, double y, bool clickable)
+    {
+        const int PortraitWidth = 35;
+        for (int i = 0; i < decks.Count; i++)
+        {
+            var deck = decks[i];
+            if (!portraits.TryGetValue(deck, out var character))
+            {
+                character = new Character { type = deck.Key(), deckType = deck };
+                portraits[deck] = character;
+            }
+            int px = (int)(right - (decks.Count - i) * (PortraitWidth + 1));
+            if (clickable)
+            {
+                character.Render(g, px, (int)y, mini: true, showDialogue: false, onMouseDown: this, overrideKey: new UIKey(PortraitUK, (int)deck));
+            }
+            else
+            {
+                character.Render(g, px, (int)y, mini: true, showDialogue: false);
+            }
         }
     }
 
@@ -193,7 +247,8 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
             var runConfig = g.state.runConfig;
             bool configValid = runConfig.IsValid(g);
             bool enoughPlayers = client.LobbyPlayerCount >= 2;
-            string? blocker = !configValid ? "needCrew" : !enoughPlayers ? "needPlayers" : null;
+            bool everyoneCrewed = CrewAssignment.EveryoneHasCrew();
+            string? blocker = !configValid ? "needCrew" : !enoughPlayers ? "needPlayers" : !everyoneCrewed ? "needAssignment" : null;
             if (blocker is not null)
             {
                 Draw.Text(Text(blocker), cx, 22, DB.pinch, Colors.textFaint, align: TAlign.Center, maxWidth: 300);
@@ -269,6 +324,16 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
         if (b.key == AddressFieldUK)
         {
             StartEditing(Field.Address);
+            return;
+        }
+
+        if (b.key is { } key && key.k == PortraitUK)
+        {
+            if (ClientManager.Instance.IsHost)
+            {
+                Audio.Play(Event.Click);
+                CrewAssignment.Cycle((Deck)key.v);
+            }
             return;
         }
 
@@ -389,19 +454,15 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
             return;
         }
 
-        var players = Enumerable.Range(0, NetConstants.MaxPlayers).Where(CrewRoster.IsPresent).ToList();
-        var decks = runConfig.selectedChars.Where(deck => deck != Deck.colorless).Order().ToList();
+        CrewAssignment.UpdateAsHost(g.state);
+        if (!CrewAssignment.EveryoneHasCrew())
+        {
+            return;
+        }
 
         var writer = client.Begin(PacketType.StartRun);
         writer.Put((uint)Mutil.NextRandInt());
-        writer.Put(runConfig.selectedShip ?? "");
-        writer.Put(runConfig.hardmode ? runConfig.difficulty : 0);
-        writer.Put((byte)decks.Count);
-        for (int i = 0; i < decks.Count; i++)
-        {
-            writer.Put((int)decks[i]);
-            writer.Put((byte)players[i % players.Count]);
-        }
+        CrewAssignment.Write(writer);
         client.Send(writer);
     }
 

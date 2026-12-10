@@ -56,6 +56,7 @@ public sealed class ClientManager
         Status = ConnectionStatus.Disconnected;
         LobbyPlayerCount = 0;
         CrewRoster.Clear();
+        CrewAssignment.Clear();
         CoOpSession.End();
     }
 
@@ -100,6 +101,7 @@ public sealed class ClientManager
         Status = ConnectionStatus.Disconnected;
         LobbyPlayerCount = 0;
         CrewRoster.Clear();
+        CrewAssignment.Clear();
         CoOpSession.End();
     }
 
@@ -131,6 +133,10 @@ public sealed class ClientManager
                     break;
                 case PacketType.Lobby:
                     ReadLobby(reader);
+                    break;
+                case PacketType.LobbyConfig:
+                    reader.GetByte();
+                    CrewAssignment.Read(reader);
                     break;
                 case PacketType.StartRun:
                     ClientMessages.StartRun(reader, PlayerIndex);
