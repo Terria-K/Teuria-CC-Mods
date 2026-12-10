@@ -1,1 +1,29 @@
 ---
+lobby:
+  openButton: CO-OP
+  openButtonConnected: "CO-OP ({{Count}})"
+  title: ONLINE CO-OP
+  address: Host address
+  host: HOST
+  join: JOIN
+  start: START
+  leave: LEAVE
+  cancel: CANCEL
+  back: BACK
+  pasteHint: Ctrl+V to paste, Enter to confirm
+  connecting: "Connecting to {{Address}}..."
+  hosting: "Hosting on port {{Port}}"
+  joined: "Aboard as {{Name}}"
+  crew: "CREW {{Count}}/{{Max}}"
+  emptySlot: Waiting for a pilot...
+  hostTag: HOST
+  youTag: YOU
+  waitingForHost: Waiting for the host to start the run...
+  needCrew: Pick crew members and an unlocked ship before starting.
+  needPlayers: Waiting for another player to join.
+  hostFailed: "Could not open port {{Port}}. Is it already in use?"
+  invalidAddress: "Enter an address like 127.0.0.1:7778"
+
+combat:
+  waitingForCrew: "Waiting for crew to end turn ({{Votes}}/{{Players}})"
+

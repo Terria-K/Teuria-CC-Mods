@@ -1,5 +1,4 @@
 using HarmonyLib;
-using Riptide;
 using Teuria.OnlineCoOp.TheClient;
 
 namespace Teuria.OnlineCoOp;
@@ -9,19 +8,25 @@ public static class AAfterPlayerTurnPatches
 {
     [HarmonyPatch(typeof(AAfterPlayerTurn), nameof(AAfterPlayerTurn.Begin))]
     [HarmonyPrefix]
-    public static bool AAfterPlayerTurn_Begin_Prefix(AAfterPlayerTurn __instance)
+    public static bool Begin_Prefix(AAfterPlayerTurn __instance)
     {
-        if (ClientMessages.queuedVote < ClientMessages.playerCount)
+        if (CoOpSession.EndTurnReleased)
         {
-            var message = Message.Create(MessageSendMode.Reliable, PacketType.EndTurn);
-            ClientManager.Instance.Send(message);
-            
-            ClientMessages.storedTurn = __instance;
-            return false;
+            CoOpSession.EndTurnReleased = false;
+            return true;
         }
 
-        ClientMessages.queuedVote = 0;
+        if (!CoOpSession.IsActive || !ClientManager.Instance.IsConnected)
+        {
+            return true;
+        }
 
-        return true;
+        if (CoOpSession.PendingEndTurn is null)
+        {
+            CoOpSession.PendingEndTurn = __instance;
+            CoOpSession.EndTurnVoteSent = false;
+        }
+
+        return false;
     }
 }

@@ -1,88 +1,100 @@
-using HarmonyLib;
-using Newtonsoft.Json;
-using Riptide;
+using LiteNetLib;
+using Microsoft.Extensions.Logging;
 
 namespace Teuria.OnlineCoOp.TheClient;
 
 public static class ClientMessages
 {
-    public static volatile bool hasShip;
-    public static Ship enemyShip = null!;
-    public static uint? seed;
-    public static Deck? deck = null!;
-    public static int playerCount = 2;
-    public static int queuedVote = 0;
-    public static AAfterPlayerTurn? storedTurn;
+    private static readonly HashSet<Type> LocalOnlyActions = [
+        typeof(AAddCard),
+        typeof(ADrawCard),
+        typeof(ADiscard),
+        typeof(APlayOtherCard),
+        typeof(AReverseHand),
+        typeof(AShuffleHand),
+        typeof(ACardOffering),
+        typeof(ACardSelect),
+        typeof(AArtifactOffering)
+    ];
 
-    [MessageHandler((ushort)PacketType.GetSeed)]
-    public static void GetSeed(Message message)
+    public static bool IsLocalOnly(CardAction action) => LocalOnlyActions.Contains(action.GetType());
+
+    public static void StartRun(NetPacketReader reader, byte localIndex)
     {
-        seed = message.GetUInt();
+        int playerCount = reader.GetByte();
+        uint seed = reader.GetUInt();
+        string shipKey = reader.GetString();
+        int difficulty = reader.GetInt();
+        int charCount = reader.GetByte();
+        var crew = new List<(Deck Deck, byte Owner)>(charCount);
+        for (int i = 0; i < charCount; i++)
+        {
+            crew.Add(((Deck)reader.GetInt(), reader.GetByte()));
+        }
+        var chars = crew.ConvertAll(member => member.Deck);
+
+        if (!StarterShip.ships.TryGetValue(shipKey, out var ship))
+        {
+            ModEntry.Instance.Logger.LogError("Host picked ship '{ship}' which is not installed", shipKey);
+            ClientManager.Instance.Disconnect();
+            return;
+        }
+
+        CoOpSession.Begin(localIndex, playerCount, seed, crew);
+
+        var state = MG.inst.g.state;
+        state.CleanupDailyRun();
+        state.PopulateRun(ship, null, chars, false, difficulty, seed, true);
     }
 
-    [MessageHandler((ushort)PacketType.GetDeck)]
-    public static void GetDeck(Message message)
+    public static void Actions(NetPacketReader reader, byte localIndex)
     {
-        deck = (Deck)message.GetInt();
-    }
-
-    [MessageHandler((ushort)PacketType.SinglePlayerAction)]
-    public static void SinglePlayerAction(Message message)
-    {
-        var settings = new JsonSerializerSettings
+        byte sender = reader.GetByte();
+        bool fromSelf = sender == localIndex;
+        if (fromSelf)
         {
-            TypeNameHandling = TypeNameHandling.All,
-            TypeNameAssemblyFormatHandling = TypeNameAssemblyFormatHandling.Full
-        };
+            ActionCapture.Acknowledge();
+        }
 
-        var data = JsonCompression.Decompress(message.GetBytes());
+        var batch = NetCodec.Decode<List<QueuedActions>>(reader.GetRemainingBytesSpan()) ?? [];
 
-        var obj = (CardAction)JsonConvert.DeserializeObject(data, settings)!;
-        if (MG.inst.g.state.route is Combat c)
+        if (!CoOpSession.IsActive || MG.inst.g.state.route is not Combat combat)
         {
-            c.Queue(obj);
+            return;
+        }
+
+        foreach (var queued in batch)
+        {
+            var actions = fromSelf ? queued.Actions : queued.Actions.FindAll(a => !IsLocalOnly(a));
+            if (actions.Count == 0)
+            {
+                continue;
+            }
+
+            if (queued.Immediate)
+            {
+                combat.QueueImmediate(actions);
+            }
+            else
+            {
+                combat.Queue(actions);
+            }
         }
     }
 
-    [MessageHandler((ushort)PacketType.MultiplayerAction)]
-    public static void MultiplayerAction(Message message)
+    public static void StatusDelta(NetPacketReader reader)
     {
-        var settings = new JsonSerializerSettings
+        reader.GetByte();
+        if (!CoOpSession.IsActive)
         {
-            TypeNameHandling = TypeNameHandling.All,
-            TypeNameAssemblyFormatHandling = TypeNameAssemblyFormatHandling.Full
-        };
-
-        var data = JsonCompression.Decompress(message.GetBytes());
-
-        var obj = (CardAction)JsonConvert.DeserializeObject(data, settings)!;
-        if (MG.inst.g.state.route is Combat c)
-        {
-            c.Queue(obj);
+            return;
         }
-    }
 
-    [MessageHandler((ushort)PacketType.SetStatus)]
-    public static void SetStatus(Message message)
-    {
-        var statusID = message.GetInt();
-        var n = message.GetInt();
-        var setMode = (StatusSetMode)message.GetUShort();
-
-        switch (setMode)
+        var ship = MG.inst.g.state.ship;
+        for (int i = reader.GetByte(); i > 0; i--)
         {
-            case StatusSetMode.Add:
-                MG.inst.g.state.ship.Add((Status)statusID, n);
-                break;
-            case StatusSetMode.Set:
-                MG.inst.g.state.ship.Set((Status)statusID, n);
-                break;
+            var status = (Status)reader.GetInt();
+            ship.Set(status, ship.Get(status) + reader.GetInt());
         }
-    }
-
-    [MessageHandler((ushort)PacketType.EndTurn)]
-    public static void EndTurn(Message message)
-    {
-        queuedVote += 1;
     }
 }

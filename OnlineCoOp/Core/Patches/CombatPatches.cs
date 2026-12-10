@@ -1,9 +1,5 @@
-using System.Reflection.Emit;
+using daisyowl.text;
 using HarmonyLib;
-using Nanoray.Shrike;
-using Nanoray.Shrike.Harmony;
-using Newtonsoft.Json;
-using Riptide;
 using Teuria.OnlineCoOp.TheClient;
 
 namespace Teuria.OnlineCoOp;
@@ -11,201 +7,144 @@ namespace Teuria.OnlineCoOp;
 [HarmonyPatch]
 public static class CombatPatches
 {
-    public static bool playingCard;
-    public static HashSet<Type> singlePlayerActions = [
-        typeof(AAddCard),
-        typeof(ADrawCard),
-        typeof(ADiscard),
-        typeof(APlayOtherCard),
-        typeof(AReverseHand),
-        typeof(AShuffleHand)
-    ];
+    [HarmonyPatch(typeof(Combat), nameof(Combat.DoEvade))]
+    [HarmonyPriority(Priority.First)]
+    [HarmonyPrefix]
+    public static void BeginEvadeCapture(G g) => ActionCapture.Begin(g.state);
+
+    [HarmonyPatch(typeof(Combat), nameof(Combat.DoEvade))]
+    [HarmonyPriority(Priority.Last)]
+    [HarmonyFinalizer]
+    public static void EndEvadeCapture(G g) => ActionCapture.End(g.state);
+
+    [HarmonyPatch(typeof(Combat), nameof(Combat.DoDroneShift))]
+    [HarmonyPriority(Priority.First)]
+    [HarmonyPrefix]
+    public static void BeginDroneShiftCapture(G g) => ActionCapture.Begin(g.state);
+
+    [HarmonyPatch(typeof(Combat), nameof(Combat.DoDroneShift))]
+    [HarmonyPriority(Priority.Last)]
+    [HarmonyFinalizer]
+    public static void EndDroneShiftCapture(G g) => ActionCapture.End(g.state);
+
+    [HarmonyPatch(typeof(Combat), nameof(Combat.TryPlayCard))]
+    [HarmonyPriority(Priority.Last)]
+    [HarmonyFinalizer]
+    public static void EndCardCapture(State s) => ActionCapture.End(s);
 
     [HarmonyPatch(typeof(Combat), nameof(Combat.TryPlayCard))]
     [HarmonyPriority(Priority.First)]
     [HarmonyPrefix]
-    public static void Combat_TryPlayCard_Prefix()
-    {
-        playingCard = true;
-    }
+    public static void BeginCardCapture(State s) => ActionCapture.Begin(s);
 
-    [HarmonyPatch(typeof(Combat), nameof(Combat.QueueImmediate), typeof(IEnumerable<CardAction>))]
+    [HarmonyPatch(typeof(Combat), nameof(Combat.DrawCards))]
+    [HarmonyPriority(Priority.First)]
     [HarmonyPrefix]
-    public static bool Combat_QueueImmediateA_Postfix(IEnumerable<CardAction> a)
-    {
-        if (!playingCard)
-        {
-            return true;
-        }
+    public static void BeginDrawCapture(State s) => ActionCapture.Begin(s);
 
-        TrySend(a);
-        return false;
-    }
+    [HarmonyPatch(typeof(Combat), nameof(Combat.DrawCards))]
+    [HarmonyPriority(Priority.Last)]
+    [HarmonyFinalizer]
+    public static void EndDrawCapture(State s) => ActionCapture.End(s);
 
-    [HarmonyPatch(typeof(Combat), nameof(Combat.Queue), typeof(IEnumerable<CardAction>))]
+    [HarmonyPatch(typeof(Combat), nameof(Combat.SendCardToHand))]
+    [HarmonyPriority(Priority.First)]
     [HarmonyPrefix]
-    public static bool Combat_QueueA_Postfix(IEnumerable<CardAction> actions)
-    {
-        if (!playingCard)
-        {
-            return true;
-        }
+    public static void BeginToHandCapture(State s) => ActionCapture.Begin(s);
 
-        TrySend(actions);
-        return false;
-    }
+    [HarmonyPatch(typeof(Combat), nameof(Combat.SendCardToHand))]
+    [HarmonyPriority(Priority.Last)]
+    [HarmonyFinalizer]
+    public static void EndToHandCapture(State s) => ActionCapture.End(s);
 
-    [HarmonyPatch(typeof(Combat), nameof(Combat.QueueImmediate), typeof(CardAction))]
+    [HarmonyPatch(typeof(Combat), nameof(Combat.DiscardHand))]
+    [HarmonyPriority(Priority.First)]
     [HarmonyPrefix]
-    public static bool Combat_QueueImmediate_Postfix(CardAction a)
-    {
-        if (!playingCard)
-        {
-            return true;
-        }
+    public static void BeginDiscardCapture(State s) => ActionCapture.Begin(s);
 
-        TrySend(a);
-        return false;
-    }
+    [HarmonyPatch(typeof(Combat), nameof(Combat.DiscardHand))]
+    [HarmonyPriority(Priority.Last)]
+    [HarmonyFinalizer]
+    public static void EndDiscardCapture(State s) => ActionCapture.End(s);
+
+    [HarmonyPatch(typeof(Combat), nameof(Combat.FlipCardInHand))]
+    [HarmonyPriority(Priority.First)]
+    [HarmonyPrefix]
+    public static void BeginFlipCapture(G g) => ActionCapture.Begin(g.state);
+
+    [HarmonyPatch(typeof(Combat), nameof(Combat.FlipCardInHand))]
+    [HarmonyPriority(Priority.Last)]
+    [HarmonyFinalizer]
+    public static void EndFlipCapture(G g) => ActionCapture.End(g.state);
 
     [HarmonyPatch(typeof(Combat), nameof(Combat.Queue), typeof(CardAction))]
     [HarmonyPrefix]
-    public static bool Combat_Queue_Postfix(CardAction action)
-    {
-        if (!playingCard)
-        {
-            return true;
-        }
+    public static bool Queue_Prefix(CardAction __0) => !ActionCapture.TryCapture(false, __0);
 
-        TrySend(action);
+    [HarmonyPatch(typeof(Combat), nameof(Combat.Queue), typeof(IEnumerable<CardAction>))]
+    [HarmonyPrefix]
+    public static bool QueueMany_Prefix(IEnumerable<CardAction> __0) => !ActionCapture.TryCapture(false, __0);
 
-        return false;
-    }
+    [HarmonyPatch(typeof(Combat), nameof(Combat.QueueImmediate), typeof(CardAction))]
+    [HarmonyPrefix]
+    public static bool QueueImmediate_Prefix(CardAction __0) => !ActionCapture.TryCapture(true, __0);
 
-    private static void TrySend(IEnumerable<CardAction> action)
-    {
-        if (action is null)
-        {
-            return;
-        }
+    [HarmonyPatch(typeof(Combat), nameof(Combat.QueueImmediate), typeof(IEnumerable<CardAction>))]
+    [HarmonyPrefix]
+    public static bool QueueImmediateMany_Prefix(IEnumerable<CardAction> __0) => !ActionCapture.TryCapture(true, __0);
 
-        foreach (var a in action)
-        {
-            TrySend(a);
-        }
-    }
-
-    private static void TrySend(CardAction action)
-    {
-        var settings = new JsonSerializerSettings
-        {
-            TypeNameHandling = TypeNameHandling.All,
-            TypeNameAssemblyFormatHandling = TypeNameAssemblyFormatHandling.Full
-        };
-
-        var compressedJson = JsonCompression.Compress(JsonConvert.SerializeObject(action, settings));
-
-        var type = action.GetType();
-
-        Message message;
-        if (singlePlayerActions.Contains(type))
-        {
-            message = Message.Create(MessageSendMode.Reliable, PacketType.SinglePlayerAction);
-        }
-        else
-        {
-            message = Message.Create(MessageSendMode.Reliable, PacketType.MultiplayerAction);
-        }
-
-        message.AddBytes(compressedJson);
-
-        ClientManager.Instance.Send(message);
-    }
-
-    [HarmonyPatch(typeof(Combat), nameof(Combat.TryPlayCard))]
+    [HarmonyPatch(typeof(Combat), nameof(Combat.Make))]
     [HarmonyPostfix]
-    public static void Combat_TryPlayCard_Postfix()
+    public static void Make_Postfix(bool doForReal)
     {
-        playingCard = false;
+        if (doForReal && CoOpSession.IsActive)
+        {
+            CoOpSession.BeginCombat();
+        }
     }
 
     [HarmonyPatch(typeof(Combat), nameof(Combat.Update))]
     [HarmonyPostfix]
-    public static void Combat_Update_Postfix(Combat __instance)
+    public static void Update_Postfix(Combat __instance)
     {
-        if (ClientMessages.queuedVote < ClientMessages.playerCount)
+        if (CoOpSession.PendingEndTurn is not { } turn)
         {
             return;
         }
 
-        if (ClientMessages.storedTurn is null)
+        if (CoOpSession.EndTurnReleased)
         {
-            return;
+            CoOpSession.PendingEndTurn = null;
+            __instance.QueueImmediate(turn);
         }
-
-        __instance.QueueImmediate(ClientMessages.storedTurn);
-        ClientMessages.storedTurn = null;
+        else if (!CoOpSession.EndTurnVoteSent && ActionCapture.Outstanding == 0 && __instance.currentCardAction is null && __instance.cardActions.Count == 0)
+        {
+            CoOpSession.EndTurnVoteSent = true;
+            ClientManager.Instance.Send(ClientManager.Instance.Begin(PacketType.EndTurn));
+        }
     }
 
     [HarmonyPatch(typeof(Combat), nameof(Combat.PlayerCanAct))]
     [HarmonyPostfix]
-    public static void Combat_PlayerCanAct_Postfix(ref bool __result)
+    public static void PlayerCanAct_Postfix(ref bool __result)
     {
-        __result = __result && ClientMessages.storedTurn == null;
+        __result &= !CoOpSession.IsWaitingForCrew;
     }
 
-    [HarmonyPatch(typeof(Combat), nameof(Combat.DoEvade))]
-    [HarmonyPriority(Priority.First)]
-    [HarmonyPrefix]
-    public static void Combat_DoEvade_Prefix(Combat __instance, G g)
-    {
-        playingCard = true;
-
-        if (__instance.PlayerCanAct(g.state))
-        {
-            bool anchored = Enumerable.Any(Enumerable.OfType<TrashAnchor>(__instance.hand));
-            bool lockdowned = g.state.ship.Get(Status.lockdown) > 0;
-
-            if (g.state.ship.Get(Status.evade) <= 0 || anchored || lockdowned)
-            {
-                return;
-            }
-
-            var message = Message.Create(MessageSendMode.Reliable, PacketType.SetStatus);
-            message.AddInt((int)Status.evade);
-            message.AddInt(-1);
-            message.AddUShort((ushort)StatusSetMode.Add);
-            ClientManager.Instance.Send(message);
-        }
-    }
-
-    [HarmonyPatch(typeof(Combat), nameof(Combat.DoEvade))]
+    [HarmonyPatch(typeof(Combat), nameof(Combat.Render))]
     [HarmonyPostfix]
-    public static void Combat_DoEvade_Postfix()
+    public static void Render_Postfix()
     {
-        playingCard = false;
-    }
-
-    [HarmonyPatch(typeof(Combat), nameof(Combat.DoDroneShift))]
-    [HarmonyPriority(Priority.First)]
-    [HarmonyPrefix]
-    public static void Combat_DoDroneShift_Prefix(Combat __instance, G g)
-    {
-        playingCard = true;
-        if (__instance.PlayerCanAct(g.state) && g.state.ship.Get(Status.droneShift) > 0)
+        if (!CoOpSession.IsWaitingForCrew)
         {
-            var message = Message.Create(MessageSendMode.Reliable, PacketType.SetStatus);
-            message.AddInt((int)Status.droneShift);
-            message.AddInt(-1);
-            message.AddUShort((ushort)StatusSetMode.Add);
-            ClientManager.Instance.Send(message);           
+            return;
         }
-    }
 
-    [HarmonyPatch(typeof(Combat), nameof(Combat.DoDroneShift))]
-    [HarmonyPostfix]
-    public static void Combat_DoDroneShift_Postfix()
-    {
-        playingCard = false;
+        var text = ModEntry.Instance.Localizations.Localize(
+            ["combat", "waitingForCrew"],
+            new { Votes = Math.Max(1, CoOpSession.EndTurnVotes), Players = CoOpSession.PlayerCount }
+        );
+        var bounds = Draw.Text(text, G.screenSize.x / 2.0, 4.0, DB.pinch, Colors.textMain, align: TAlign.Center, outline: Colors.black);
+        Icons.Draw(Icons.EndTurn, bounds.x - 12, 2.0);
     }
 }

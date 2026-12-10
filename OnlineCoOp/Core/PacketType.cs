@@ -1,18 +1,21 @@
 namespace Teuria.OnlineCoOp;
 
-public enum PacketType : ushort
+public enum PacketType : byte
 {
-    PlayerSelection = 1,
-    GetSeed,
-    GetDeck,
-    SinglePlayerAction,
-    MultiplayerAction,
-    SetStatus,
-    EndTurn
+    Welcome,
+    Lobby,
+    StartRun,
+    Actions,
+    StatusDelta,
+    EndTurn,
+    EndTurnVotes,
+    EndTurnResolved
 }
 
-public enum StatusSetMode : ushort
+public static class NetConstants
 {
-    Add,
-    Set
+    public const string ConnectionKey = "Teuria.OnlineCoOp/13";
+    public const int DefaultPort = 7778;
+    public const int MaxPlayers = 3;
+    public const byte HostIndex = 0;
 }

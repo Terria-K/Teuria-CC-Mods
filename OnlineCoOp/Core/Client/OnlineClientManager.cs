@@ -1,100 +1,156 @@
-using Riptide;
+using LiteNetLib;
+using LiteNetLib.Utils;
+using Microsoft.Extensions.Logging;
 
 namespace Teuria.OnlineCoOp.TheClient;
 
-public class ClientManager
+public enum ConnectionStatus
 {
-    public static ClientManager Instance { get; private set; } = null!; 
-    private Client? client;
+    Disconnected,
+    Connecting,
+    Connected
+}
 
-    public Client? Client => client;
+public sealed class ClientManager
+{
+    public static ClientManager Instance { get; private set; } = null!;
 
+    private readonly EventBasedNetListener listener = new();
+    private readonly NetDataWriter writer = new();
+    private NetManager? manager;
+    private NetPeer? server;
+
+    public ConnectionStatus Status { get; private set; }
+    public byte PlayerIndex { get; private set; }
+    public int LobbyPlayerCount { get; private set; }
+    public string? LastError { get; private set; }
+    public bool IsHost => Status == ConnectionStatus.Connected && PlayerIndex == NetConstants.HostIndex;
+    public bool IsConnected => Status == ConnectionStatus.Connected;
 
     public ClientManager()
     {
         Instance = this;
+        listener.PeerConnectedEvent += OnConnected;
+        listener.PeerDisconnectedEvent += OnDisconnected;
+        listener.NetworkReceiveEvent += OnReceive;
     }
 
-    public void Connect(string port)
+    public void Connect(string host, int port)
     {
-        client = new Client();
-        client.Connect(port);
+        Disconnect();
+        LastError = null;
+        manager = new NetManager(listener) { AutoRecycle = true, DisconnectTimeout = 10000 };
+        manager.Start();
+        var request = new NetDataWriter();
+        request.Put(NetConstants.ConnectionKey);
+        server = manager.Connect(host, port, request);
+        Status = server is null ? ConnectionStatus.Disconnected : ConnectionStatus.Connecting;
     }
 
-    public void Update()
+    public void Disconnect()
     {
-        client?.Update();
+        manager?.Stop(true);
+        manager = null;
+        server = null;
+        Status = ConnectionStatus.Disconnected;
+        LobbyPlayerCount = 0;
+        CrewRoster.Clear();
+        CoOpSession.End();
     }
 
-    public void Send(Message message)
-    {
-        client?.Send(message);
-    }
-}
+    public void Poll() => manager?.PollEvents();
 
-public class PlayerFighter : AI
-{
-    public int aiCounter;
-
-    public override string Name()
+    public NetDataWriter Begin(PacketType type)
     {
-        return "CCD-19 \"CICADA\" Drone";
+        writer.Reset();
+        writer.Put((byte)type);
+        return writer;
     }
 
-    public override Ship BuildShipForSelf(State s)
+    public void Send(NetDataWriter data)
     {
-        character = new Character
+        server?.Send(data, DeliveryMethod.ReliableOrdered);
+    }
+
+    private void OnConnected(NetPeer peer)
+    {
+        Status = ConnectionStatus.Connected;
+    }
+
+    private void OnDisconnected(NetPeer peer, DisconnectInfo info)
+    {
+        if (peer != server)
         {
-            type = "scrap"
+            return;
+        }
+
+        LastError = info.Reason switch
+        {
+            DisconnectReason.DisconnectPeerCalled => null,
+            DisconnectReason.RemoteConnectionClose => "Host closed the session.",
+            DisconnectReason.ConnectionRejected => "Session is full or running a different version.",
+            DisconnectReason.ConnectionFailed => "Could not reach the host.",
+            DisconnectReason.Timeout => "Connection timed out.",
+            _ => info.Reason.ToString()
         };
-        return new Ship
+
+        ModEntry.Instance.Logger.LogInformation("Disconnected from host: {reason}", info.Reason);
+        server = null;
+        Status = ConnectionStatus.Disconnected;
+        LobbyPlayerCount = 0;
+        CrewRoster.Clear();
+        CoOpSession.End();
+    }
+
+    private void ReadLobby(NetPacketReader reader)
+    {
+        LobbyPlayerCount = reader.GetByte();
+        CoOpSession.PlayerCount = Math.Max(1, LobbyPlayerCount);
+        CrewRoster.Clear();
+        for (int i = 0; i < LobbyPlayerCount; i++)
         {
-            x = 7,
-            hull = 8,
-            hullMax = 8,
-            shieldMaxBase = 4,
-            ai = this,
-            chassisUnder = "chassis_cicada",
-            parts = new List<Part>
+            CrewRoster.Set(reader.GetByte());
+        }
+    }
+
+    private void OnReceive(NetPeer peer, NetPacketReader reader, byte channel, DeliveryMethod method)
+    {
+        if (reader.AvailableBytes == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            switch ((PacketType)reader.GetByte())
             {
-                new Part
-                {
-                    type = PType.wing,
-                    skin = "wing_cicada",
-                    key = "leftWing"
-                },
-                new Part
-                {
-                    type = PType.cockpit,
-                    skin = "cockpit_cicada",
-                    key = "cockpit"
-                },
-                new Part
-                {
-                    type = PType.cannon,
-                    skin = "cannon_cicada",
-                    key = "cannon"
-                },
-                new Part
-                {
-                    type = PType.missiles,
-                    key = "missiles"
-                },
-                new Part
-                {
-                    type = PType.wing,
-                    skin = "wing_cicada",
-                    key = "rightWing",
-                    flip = true
-                }
+                case PacketType.Welcome:
+                    PlayerIndex = reader.GetByte();
+                    break;
+                case PacketType.Lobby:
+                    ReadLobby(reader);
+                    break;
+                case PacketType.StartRun:
+                    ClientMessages.StartRun(reader, PlayerIndex);
+                    break;
+                case PacketType.Actions:
+                    ClientMessages.Actions(reader, PlayerIndex);
+                    break;
+                case PacketType.StatusDelta:
+                    ClientMessages.StatusDelta(reader);
+                    break;
+                case PacketType.EndTurnVotes:
+                    CoOpSession.EndTurnVotes = reader.GetByte();
+                    CoOpSession.PlayerCount = reader.GetByte();
+                    break;
+                case PacketType.EndTurnResolved:
+                    CoOpSession.ResolveEndTurn();
+                    break;
             }
-        };
-    }
-
-    public override void Update(G g, State s, Combat c, Ship ownShip) {}
-
-    public override EnemyDecision PickNextIntent(State s, Combat c, Ship ownShip)
-    {
-        return new EnemyDecision();
+        }
+        catch (Exception e)
+        {
+            ModEntry.Instance.Logger.LogError(e, "Failed to handle packet");
+        }
     }
 }

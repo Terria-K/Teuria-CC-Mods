@@ -1,0 +1,68 @@
+namespace Teuria.OnlineCoOp;
+
+public static class CoOpSession
+{
+    public static bool IsActive { get; private set; }
+    public static byte LocalIndex { get; private set; }
+    public static int PlayerCount { get; set; } = 1;
+    public static int EndTurnVotes { get; set; }
+    public static HashSet<Deck> RunDecks { get; } = [];
+    public static HashSet<Deck> LocalDecks { get; } = [];
+    public static Dictionary<Deck, byte> Owners { get; } = [];
+
+    public static AAfterPlayerTurn? PendingEndTurn { get; set; }
+    public static bool EndTurnReleased { get; set; }
+    public static bool EndTurnVoteSent { get; set; }
+
+    public static bool IsWaitingForCrew => PendingEndTurn is not null;
+
+    public static void Begin(byte localIndex, int playerCount, uint seed, IReadOnlyList<(Deck Deck, byte Owner)> crew)
+    {
+        CoOpRng.Reset(seed, localIndex);
+        ActionCapture.ResetOutstanding();
+        EndTurnVoteSent = false;
+        IsActive = true;
+        LocalIndex = localIndex;
+        PlayerCount = Math.Max(1, playerCount);
+        EndTurnVotes = 0;
+        PendingEndTurn = null;
+        EndTurnReleased = false;
+
+        RunDecks.Clear();
+        LocalDecks.Clear();
+        Owners.Clear();
+
+        foreach (var (deck, owner) in crew)
+        {
+            RunDecks.Add(deck);
+            Owners[deck] = owner;
+            if (owner == localIndex)
+            {
+                LocalDecks.Add(deck);
+            }
+        }
+    }
+
+    public static void End()
+    {
+        IsActive = false;
+        EndTurnVotes = 0;
+        EndTurnReleased = PendingEndTurn is not null;
+    }
+
+    public static void BeginCombat() => ActionCapture.ResetOutstanding();
+
+    public static void ResolveEndTurn()
+    {
+        EndTurnVotes = 0;
+        EndTurnVoteSent = false;
+        EndTurnReleased = true;
+    }
+
+    public static bool IsForeignCard(Card card) => IsForeignDeck(card.GetMeta().deck);
+
+    public static bool IsForeignDeck(Deck deck)
+    {
+        return deck != Deck.colorless && RunDecks.Contains(deck) && !LocalDecks.Contains(deck);
+    }
+}

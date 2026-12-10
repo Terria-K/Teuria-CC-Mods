@@ -1,0 +1,422 @@
+using System.Text;
+using daisyowl.text;
+using FSPRO;
+using Microsoft.Xna.Framework.Input;
+using Teuria.OnlineCoOp.TheClient;
+using Teuria.OnlineCoOp.TheServer;
+
+namespace Teuria.OnlineCoOp;
+
+public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
+{
+    private enum Field
+    {
+        None,
+        Address
+    }
+
+    private static readonly UK AddressFieldUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
+    private static readonly UK HostUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
+    private static readonly UK JoinUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
+    private static readonly UK StartUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
+    private static readonly UK LeaveUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
+    private static readonly UK BackUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
+
+    private const int MaxAddressLength = 64;
+    private const double PanelY = 31;
+    private const double PanelHeight = 142;
+    private const double LeftX = 36;
+    private const double LeftWidth = 188;
+    private const double RightX = 248;
+    private const double RightWidth = 196;
+    private const double FieldHeight = 17;
+    private const double SlotHeight = 35;
+    private const double SlotGap = 2;
+    private const double ButtonsY = 177;
+
+    private static readonly StringBuilder address = new(DefaultAddress());
+    private static readonly StringBuilder line = new();
+
+    private Field editing;
+    private string? error;
+
+    public override bool GetShowCockpit() => false;
+
+    public override bool CanBeDeadHere() => true;
+
+    public override void Render(G g)
+    {
+        UpdateTyping();
+
+        g.Push(rect: new Rect(), onInputPhase: this);
+        Draw.Fill(Colors.black);
+        Draw.Text(Text("title"), G.screenSize.x / 2.0, 5, DB.stapler, Colors.textMain, align: TAlign.Center);
+
+        Panel(LeftX, PanelY, LeftWidth, PanelHeight);
+        Panel(RightX, PanelY, RightWidth, PanelHeight);
+
+        switch (ClientManager.Instance.Status)
+        {
+            case ConnectionStatus.Disconnected:
+                RenderConnect(g);
+                break;
+            case ConnectionStatus.Connecting:
+                Draw.Text(Text("connecting", new { Address = address.ToString() }), LeftX + LeftWidth / 2, PanelY + 60, DB.pinch, Colors.textMain, align: TAlign.Center, maxWidth: LeftWidth - 16);
+                break;
+            case ConnectionStatus.Connected:
+                RenderSession(g);
+                break;
+        }
+
+        RenderRoster(g);
+        RenderButtons(g);
+        g.Pop();
+    }
+
+    private void UpdateTyping()
+    {
+        TextInput.SetCapturing(this, editing != Field.None);
+        if (editing != Field.None && Input.ctrl && Input.GetKeyDown(Keys.V))
+        {
+            Paste();
+        }
+
+        if (editing == Field.None)
+        {
+            return;
+        }
+
+        bool submitted = editing switch
+        {
+            Field.Address => TextInput.Apply(this, address, MaxAddressLength, IsAddressChar),
+            _ => false
+        };
+
+        if (!submitted)
+        {
+            return;
+        }
+
+        var submittedField = editing;
+        StopEditing();
+        if (submittedField == Field.Address && ClientManager.Instance.Status == ConnectionStatus.Disconnected)
+        {
+            Join();
+        }
+    }
+
+    private void RenderConnect(G g)
+    {
+        TextField(g, AddressFieldUK, Text("address"), address, Field.Address, LeftX + 10, PanelY + 40);
+        if (editing != Field.None)
+        {
+            Draw.Text(Text("pasteHint"), LeftX + LeftWidth / 2, PanelY + 78, DB.pinch, Colors.textFaint, align: TAlign.Center);
+        }
+
+        Button(g, new Vec(LeftX + 22, PanelY + 90), HostUK, Text("host"));
+        Button(g, new Vec(LeftX + LeftWidth - 81, PanelY + 90), JoinUK, Text("join"));
+
+        if ((error ?? ClientManager.Instance.LastError) is { } message)
+        {
+            Draw.Text(message, LeftX + LeftWidth / 2, PanelY + 120, DB.pinch, Colors.redd, align: TAlign.Center, maxWidth: LeftWidth - 16);
+        }
+    }
+
+    private void RenderSession(G g)
+    {
+        var client = ClientManager.Instance;
+        double x = LeftX + 10;
+        double y = PanelY + 42;
+        var status = client.IsHost
+            ? Text("hosting", new { Port = ServerManager.Instance.Port })
+            : Text("joined", new { Name = CrewRoster.NameOf(client.PlayerIndex) });
+        Icons.Draw(client.IsHost ? Icons.Outgoing : Icons.Incoming, x, y - 2);
+        Draw.Text(status, x + 12, y, DB.pinch, Colors.textBold);
+        y += 13;
+
+        if (!client.IsHost)
+        {
+            Draw.Text(Text("waitingForHost"), x, y + 2, DB.pinch, Colors.textFaint, maxWidth: LeftWidth - 20);
+        }
+    }
+
+    private void RenderRoster(G g)
+    {
+        var client = ClientManager.Instance;
+        double x = RightX + 8;
+        double y = PanelY + 6;
+        int count = client.IsConnected ? Math.Max(1, client.LobbyPlayerCount) : 0;
+        Draw.Text(Text("crew", new { Count = count, Max = NetConstants.MaxPlayers }), x, y, DB.thicket, Colors.textMain);
+        y += 14;
+
+        for (int i = 0; i < NetConstants.MaxPlayers; i++)
+        {
+            double slotY = y + i * (SlotHeight + SlotGap);
+            bool present = client.IsConnected && CrewRoster.IsPresent(i);
+            var color = CrewRoster.ColorOf(i);
+            Draw.Rect(x, slotY, RightWidth - 16, SlotHeight, present ? color.fadeAlpha(0.12) : Colors.black);
+            Draw.Rect(x, slotY, 2, SlotHeight, present ? color : Colors.textFaint.fadeAlpha(0.3));
+
+            if (!present)
+            {
+                Draw.Text(Text("emptySlot"), x + 8, slotY + 15, DB.pinch, Colors.textFaint.fadeAlpha(0.6));
+                continue;
+            }
+
+            Draw.Text(CrewRoster.NameOf(i), x + 8, slotY + 6, DB.pinch, color);
+            double tagX = x + 8;
+            if (i == NetConstants.HostIndex)
+            {
+                tagX = Tag(Text("hostTag"), tagX, slotY + 18, Colors.cheevoGold);
+            }
+            if (i == client.PlayerIndex)
+            {
+                Tag(Text("youTag"), tagX, slotY + 18, Colors.textBold);
+            }
+        }
+    }
+
+    private void RenderButtons(G g)
+    {
+        var client = ClientManager.Instance;
+        double cx = G.screenSize.x / 2.0;
+        const double Y = ButtonsY;
+
+        if (client.IsHost)
+        {
+            var runConfig = g.state.runConfig;
+            bool configValid = runConfig.IsValid(g);
+            bool enoughPlayers = client.LobbyPlayerCount >= 2;
+            string? blocker = !configValid ? "needCrew" : !enoughPlayers ? "needPlayers" : null;
+            if (blocker is not null)
+            {
+                Draw.Text(Text(blocker), cx, 22, DB.pinch, Colors.textFaint, align: TAlign.Center, maxWidth: 300);
+            }
+
+            bool canStart = blocker is null;
+            var startColor = canStart ? Colors.buttonNewRunShiny : Colors.buttonInactive;
+            SharedArt.ButtonText(g, new Vec(cx - 128, Y), StartUK, Text("start"), startColor, startColor, inactive: !canStart, onMouseDown: this);
+            Button(g, new Vec(cx - 64, Y), LeaveUK, Text("leave"));
+            Button(g, new Vec(cx + 5, Y), BackUK, Text("back"));
+            return;
+        }
+
+        if (client.Status != ConnectionStatus.Disconnected)
+        {
+            Button(g, new Vec(cx - 64, Y), LeaveUK, Text(client.IsConnected ? "leave" : "cancel"));
+            Button(g, new Vec(cx + 5, Y), BackUK, Text("back"));
+            return;
+        }
+
+        Button(g, new Vec(cx - 30, Y), BackUK, Text("back"));
+    }
+
+    private void TextField(G g, UK key, string label, StringBuilder text, Field field, double x, double y)
+    {
+        Draw.Text(label, x, y, DB.pinch, Colors.textFaint);
+        var box = g.Push(key, new Rect(x, y + 9, LeftWidth - 20, FieldHeight), onMouseDown: this);
+        var rect = box.rect;
+        bool active = editing == field;
+        var border = active ? Colors.textBold : box.IsHover() ? Colors.textMain : Colors.buttonBoxNormal;
+        Draw.Rect(rect.x - 1, rect.y - 1, rect.w + 2, rect.h + 2, border);
+        Draw.Rect(rect.x, rect.y, rect.w, rect.h, Colors.black);
+
+        line.Clear().Append(text);
+        if (active && g.time % 1.0 < 0.5)
+        {
+            line.Append('_');
+        }
+
+        Draw.Text(line.ToString(), rect.x + 4, rect.y + 5, DB.pinch, Colors.textMain);
+        g.Pop();
+    }
+
+    private static void Panel(double x, double y, double width, double height)
+    {
+        Draw.Rect(x - 1, y - 1, width + 2, height + 2, Colors.buttonBoxNormal.fadeAlpha(0.5));
+        Draw.Rect(x, y, width, height, new Color(0.04, 0.05, 0.09));
+    }
+
+    private static double Tag(string text, double x, double y, Color color)
+    {
+        double width = Draw.Text(text, 0, 0, DB.pinch, dontDraw: true).w + 6;
+        Draw.Rect(x, y, width, 9, color.fadeAlpha(0.25));
+        Draw.Text(text, x + 3, y + 1, DB.pinch, color);
+        return x + width + 3;
+    }
+
+    public void OnMouseDown(G g, Box b)
+    {
+        if (b.key == AddressFieldUK)
+        {
+            StartEditing(Field.Address);
+            return;
+        }
+
+        StopEditing();
+        Audio.Play(Event.Click);
+
+        if (b.key == HostUK)
+        {
+            Host();
+        }
+        else if (b.key == JoinUK)
+        {
+            Join();
+        }
+        else if (b.key == StartUK)
+        {
+            StartRun(g);
+        }
+        else if (b.key == LeaveUK)
+        {
+            Leave();
+        }
+        else if (b.key == BackUK)
+        {
+            Close(g);
+        }
+    }
+
+    public void OnInputPhase(G g, Box b)
+    {
+        if (!Input.GetGpDown(Btn.B) && !Input.GetKeyDown(Keys.Escape))
+        {
+            return;
+        }
+
+        if (editing != Field.None)
+        {
+            StopEditing();
+        }
+        else
+        {
+            Close(g);
+        }
+    }
+
+    private void StartEditing(Field field)
+    {
+        editing = field;
+        error = null;
+    }
+
+    private void StopEditing()
+    {
+        editing = Field.None;
+        TextInput.SetCapturing(this, false);
+    }
+
+    private void Host()
+    {
+        if (!TryParseAddress(out _, out int port))
+        {
+            return;
+        }
+
+        if (!ServerManager.Instance.Start(port))
+        {
+            error = Text("hostFailed", new { Port = port });
+            return;
+        }
+
+        ClientManager.Instance.Connect("127.0.0.1", port);
+    }
+
+    private void Join()
+    {
+        if (TryParseAddress(out string host, out int port))
+        {
+            ClientManager.Instance.Connect(host, port);
+        }
+    }
+
+    private static void StartRun(G g)
+    {
+        var client = ClientManager.Instance;
+        var runConfig = g.state.runConfig;
+        if (!client.IsHost || client.LobbyPlayerCount < 2 || !runConfig.IsValid(g))
+        {
+            return;
+        }
+
+        var players = Enumerable.Range(0, NetConstants.MaxPlayers).Where(CrewRoster.IsPresent).ToList();
+        var decks = runConfig.selectedChars.Where(deck => deck != Deck.colorless).Order().ToList();
+
+        var writer = client.Begin(PacketType.StartRun);
+        writer.Put((uint)Mutil.NextRandInt());
+        writer.Put(runConfig.selectedShip ?? "");
+        writer.Put(runConfig.hardmode ? runConfig.difficulty : 0);
+        writer.Put((byte)decks.Count);
+        for (int i = 0; i < decks.Count; i++)
+        {
+            writer.Put((int)decks[i]);
+            writer.Put((byte)players[i % players.Count]);
+        }
+        client.Send(writer);
+    }
+
+    private static void Leave()
+    {
+        ClientManager.Instance.Disconnect();
+        ServerManager.Instance.Stop();
+    }
+
+    private void Close(G g)
+    {
+        StopEditing();
+        if (ClientManager.Instance.Status == ConnectionStatus.Connecting)
+        {
+            Leave();
+        }
+        g.CloseRoute(this);
+    }
+
+    private bool TryParseAddress(out string host, out int port)
+    {
+        error = null;
+        var text = address.ToString().Trim();
+        int colon = text.LastIndexOf(':');
+        host = colon < 0 ? text : text[..colon];
+        port = NetConstants.DefaultPort;
+
+        if (host.Length == 0 || (colon >= 0 && (!int.TryParse(text[(colon + 1)..], out port) || port is <= 0 or > ushort.MaxValue)))
+        {
+            error = Text("invalidAddress");
+            return false;
+        }
+
+        return true;
+    }
+
+    private static void Paste()
+    {
+        if (Clipboard.Get() is not { } pasted)
+        {
+            return;
+        }
+
+        address.Clear();
+        foreach (char c in pasted.AsSpan().Trim())
+        {
+            if (address.Length < MaxAddressLength && IsAddressChar(c))
+            {
+                address.Append(c);
+            }
+        }
+    }
+
+    private static string DefaultAddress() => $"127.0.0.1:{NetConstants.DefaultPort}";
+
+    private static bool IsAddressChar(char c) => char.IsLetterOrDigit(c) || c is '.' or ':' or '-';
+
+    private void Button(G g, Vec position, UK key, string text, bool inactive = false)
+    {
+        SharedArt.ButtonText(g, position, key, text, inactive: inactive, onMouseDown: this);
+    }
+
+    private static string Text(string key, object? tokens = null)
+    {
+        return ModEntry.Instance.Localizations.Localize(["lobby", key], tokens);
+    }
+}

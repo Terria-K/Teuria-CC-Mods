@@ -1,7 +1,7 @@
 ﻿using Microsoft.Extensions.Logging;
 using Nanoray.PluginManager;
 using Nickel;
-using Riptide.Utils;
+using LiteNetLib;
 using Teuria.OnlineCoOp.TheClient;
 using Teuria.OnlineCoOp.TheServer;
 
@@ -23,13 +23,7 @@ public sealed partial class ModEntry : SimpleMod
         ClientManager = new ClientManager();
         ServerManager = new ServerManager();
 
-        RiptideLogger.Initialize(
-            (x) => logger.LogDebug("Riptide: {x}", x),
-            (x) => logger.LogInformation("Riptide: {x}", x),
-            (x) => logger.LogWarning("Riptide: {x}", x),
-            (x) => logger.LogError("Riptide: {x}", x), 
-            true
-        );
+        NetDebug.Logger = new NetLogger(logger);
 
         Instance = this;
         Harmony = helper.Utilities.Harmony;
@@ -44,4 +38,24 @@ public sealed partial class ModEntry : SimpleMod
 
         helper.Utilities.Harmony.PatchAll(typeof(ModEntry).Assembly);
     }   
+}
+
+file sealed class NetLogger(ILogger logger) : INetLogger
+{
+    public void WriteNet(NetLogLevel level, string str, params object[] args)
+    {
+        var message = args.Length == 0 ? str : string.Format(str, args);
+        switch (level)
+        {
+            case NetLogLevel.Error:
+                logger.LogError("LiteNetLib: {message}", message);
+                break;
+            case NetLogLevel.Warning:
+                logger.LogWarning("LiteNetLib: {message}", message);
+                break;
+            default:
+                logger.LogDebug("LiteNetLib: {message}", message);
+                break;
+        }
+    }
 }

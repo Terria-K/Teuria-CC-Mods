@@ -1,119 +1,220 @@
-using Riptide;
-using Riptide.Utils;
+using LiteNetLib;
+using LiteNetLib.Utils;
+using Microsoft.Extensions.Logging;
 
 namespace Teuria.OnlineCoOp.TheServer;
 
-public record class ShipID(ushort ClientID, int ID);
-
-public class ServerManager
+public sealed class ServerManager
 {
-    public static int IncrementID;
-    public static Stack<int> PlayerIDs = [];
-
-    private static Dictionary<ushort, ShipID> clientShip = [];
-
-    public static IReadOnlyCollection<ushort> Clients => clientShip.Keys;
-
     public static ServerManager Instance { get; private set; } = null!;
-    public bool HasStarted { get => hasStarted; set => hasStarted = value; }
-    public Server? Server { get => server; set => server = value; }
-    public ushort Port { get => port; set => port = value; }
 
-    public List<Deck> DecksAvailable = [];
+    private readonly EventBasedNetListener listener = new();
+    private readonly NetDataWriter writer = new();
+    private readonly NetPeer?[] slots = new NetPeer?[NetConstants.MaxPlayers];
+    private readonly bool[] endTurnVotes = new bool[NetConstants.MaxPlayers];
+    private NetManager? manager;
+    private bool runStarted;
 
-    private Server? server;
-    private ushort port;
-    private volatile bool hasStarted;
+    public bool IsRunning => manager?.IsRunning ?? false;
+    public int Port => manager?.LocalPort ?? 0;
+
+    public int PlayerCount
+    {
+        get
+        {
+            int count = 0;
+            foreach (var slot in slots)
+            {
+                if (slot is not null)
+                {
+                    count++;
+                }
+            }
+            return count;
+        }
+    }
 
     public ServerManager()
     {
         Instance = this;
+        listener.ConnectionRequestEvent += OnConnectionRequest;
+        listener.PeerConnectedEvent += OnPeerConnected;
+        listener.PeerDisconnectedEvent += OnPeerDisconnected;
+        listener.NetworkReceiveEvent += OnReceive;
     }
 
-    public void AddClient(ushort clientID, ShipID id)
+    public bool Start(int port)
     {
-        clientShip[clientID] = id;
-    }
+        Stop();
+        manager = new NetManager(listener) { AutoRecycle = true, DisconnectTimeout = 10000 };
+        if (manager.Start(port))
+        {
+            return true;
+        }
 
-    public void RemoveClient(ushort clientID)
-    {
-        clientShip.Remove(clientID);
-    }
-
-    public ShipID GetClient(ushort clientID)
-    {
-        return clientShip[clientID];
-    }
-
-    public void Create(ushort port)
-    {
-        server = new Server();
-        server.ClientConnected += OnClientConnected;
-        server.ClientDisconnected += OnClientDisconnected;
-        this.port = port;
-    }
-
-    public void Start()
-    {
-        new Thread(Loop).Start();
+        manager = null;
+        return false;
     }
 
     public void Stop()
     {
-        server?.Stop();
-        hasStarted = false;
+        manager?.Stop(true);
+        manager = null;
+        runStarted = false;
+        Array.Clear(slots);
+        Array.Clear(endTurnVotes);
     }
 
-    public void Loop()
+    public void Poll() => manager?.PollEvents();
+
+    private void OnConnectionRequest(ConnectionRequest request)
     {
-        if (server is null)
+        if (runStarted || PlayerCount >= NetConstants.MaxPlayers)
+        {
+            request.Reject();
+            return;
+        }
+
+        if (!request.Data.TryGetString(out var key) || key != NetConstants.ConnectionKey)
+        {
+            request.Reject();
+            return;
+        }
+
+        request.Accept();
+    }
+
+    private void OnPeerConnected(NetPeer peer)
+    {
+        int index = Array.IndexOf(slots, null);
+        if (index < 0)
+        {
+            manager!.DisconnectPeer(peer);
+            return;
+        }
+
+        slots[index] = peer;
+        peer.Tag = (byte)index;
+        ModEntry.Instance.Logger.LogInformation("Player {index} connected from {endpoint}", index, peer);
+
+        Begin(PacketType.Welcome).Put((byte)index);
+        peer.Send(writer, DeliveryMethod.ReliableOrdered);
+
+        BroadcastLobby();
+    }
+
+    private void OnPeerDisconnected(NetPeer peer, DisconnectInfo info)
+    {
+        if (peer.Tag is not byte index || slots[index] != peer)
         {
             return;
         }
 
-        server.Start(port, 3);
-        hasStarted = true;
+        ModEntry.Instance.Logger.LogInformation("Player {index} disconnected: {reason}", index, info.Reason);
+        slots[index] = null;
+        endTurnVotes[index] = false;
+        BroadcastLobby();
+        TryResolveEndTurn();
+    }
 
-        while (hasStarted)
+    private void OnReceive(NetPeer peer, NetPacketReader reader, byte channel, DeliveryMethod method)
+    {
+        if (peer.Tag is not byte sender || reader.AvailableBytes == 0)
         {
-            server.Update();
-            Thread.Sleep(10);
+            return;
+        }
+
+        var type = (PacketType)reader.GetByte();
+        switch (type)
+        {
+            case PacketType.StartRun when sender == NetConstants.HostIndex:
+                runStarted = true;
+                Array.Clear(endTurnVotes);
+                Begin(PacketType.StartRun).Put((byte)PlayerCount);
+                writer.Put(reader.GetRemainingBytesSpan());
+                manager!.SendToAll(writer, DeliveryMethod.ReliableOrdered);
+                break;
+            case PacketType.Actions:
+                Relay(PacketType.Actions, sender, reader, null);
+                break;
+            case PacketType.StatusDelta:
+                Relay(type, sender, reader, peer);
+                break;
+            case PacketType.EndTurn:
+                endTurnVotes[sender] = true;
+                TryResolveEndTurn();
+                break;
         }
     }
 
-    public void Send(Message message, ushort fromClientId)
+    private void Relay(PacketType type, byte sender, NetPacketReader reader, NetPeer? exclude)
     {
-        server?.Send(message, fromClientId);
-    }
+        Begin(type).Put(sender);
+        writer.Put(reader.GetRemainingBytesSpan());
 
-    public void SendToAll(Message message)
-    {
-        server?.SendToAll(message);
-    }
-
-
-    static void OnClientConnected(object? sender, ServerConnectedEventArgs e)
-    {
-        RiptideLogger.Log(LogType.Info, $"Client {e.Client.Id} is connected!");
-        int id;
-
-        if (!PlayerIDs.TryPop(out id))
+        if (exclude is null)
         {
-            id = IncrementID;
-            IncrementID += 1;
+            manager!.SendToAll(writer, DeliveryMethod.ReliableOrdered);
+        }
+        else
+        {
+            manager!.SendToAll(writer, DeliveryMethod.ReliableOrdered, exclude);
+        }
+    }
+
+    private void TryResolveEndTurn()
+    {
+        int votes = 0;
+        int players = 0;
+        for (int i = 0; i < slots.Length; i++)
+        {
+            if (slots[i] is null)
+            {
+                continue;
+            }
+
+            players++;
+            if (endTurnVotes[i])
+            {
+                votes++;
+            }
         }
 
-        Instance.AddClient(e.Client.Id, new ShipID(e.Client.Id, id));
+        if (votes == 0)
+        {
+            return;
+        }
+
+        if (votes < players)
+        {
+            Begin(PacketType.EndTurnVotes).Put((byte)votes);
+            writer.Put((byte)players);
+            manager!.SendToAll(writer, DeliveryMethod.ReliableOrdered);
+            return;
+        }
+
+        Array.Clear(endTurnVotes);
+        Begin(PacketType.EndTurnResolved);
+        manager!.SendToAll(writer, DeliveryMethod.ReliableOrdered);
     }
 
-    static void OnClientDisconnected(object? sender, ServerDisconnectedEventArgs e)
+    private void BroadcastLobby()
     {
-        RiptideLogger.Log(LogType.Info, $"Client {e.Client.Id} has been disconnected!");
+        Begin(PacketType.Lobby).Put((byte)PlayerCount);
+        for (int i = 0; i < slots.Length; i++)
+        {
+            if (slots[i] is not null)
+            {
+                writer.Put((byte)i);
+            }
+        }
+        manager!.SendToAll(writer, DeliveryMethod.ReliableOrdered);
+    }
 
-        var data = clientShip[e.Client.Id];
-
-        PlayerIDs.Push(data.ID);
-
-        Instance.RemoveClient(e.Client.Id);
+    private NetDataWriter Begin(PacketType type)
+    {
+        writer.Reset();
+        writer.Put((byte)type);
+        return writer;
     }
 }
