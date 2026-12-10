@@ -128,7 +128,7 @@ public sealed class ClientManager
         for (int i = 0; i < LobbyPlayerCount; i++)
         {
             int index = reader.GetByte();
-            CrewRoster.Set(index, reader.GetString());
+            CrewRoster.Set(index, reader.GetString(), reader.GetBool());
         }
         CrewStats.RefreshNames();
 

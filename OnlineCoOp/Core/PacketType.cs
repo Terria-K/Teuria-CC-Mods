@@ -39,7 +39,8 @@ public enum PacketType : byte
     DeckSnapshot,
     Abandon,
     CrewLeft,
-    ShipLost
+    ShipLost,
+    LobbyReady
 }
 
 public static class NetConstants

@@ -14,6 +14,7 @@ public static class CrewRoster
     public const int MaxNameLength = 16;
 
     private static readonly string?[] names = new string?[NetConstants.MaxPlayers];
+    private static readonly bool[] ready = new bool[NetConstants.MaxPlayers];
     private static readonly string[] fallbackNames = ["P1", "P2", "P3"];
     private static CoOpSettings? settings;
 
@@ -39,13 +40,43 @@ public static class CrewRoster
 
     public static bool IsPresent(int player) => player >= 0 && player < names.Length && names[player] is not null;
 
-    public static void Clear() => Array.Clear(names);
+    public static bool IsReady(int player) => IsPresent(player) && ready[player];
 
-    public static void Set(int player, string name)
+    public static bool EveryoneReady()
+    {
+        for (int i = 0; i < names.Length; i++)
+        {
+            if (IsPresent(i) && !ready[i])
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public static void Clear()
+    {
+        Array.Clear(names);
+        Array.Clear(ready);
+    }
+
+    public static void Set(int player, string name, bool isReady)
     {
         if (player >= 0 && player < names.Length)
         {
             names[player] = Sanitize(name);
+            ready[player] = isReady;
+        }
+    }
+
+    public static void SendReady(bool isReady)
+    {
+        var client = ClientManager.Instance;
+        if (client.IsConnected && !client.IsHost)
+        {
+            var writer = client.Begin(PacketType.LobbyReady);
+            writer.Put(isReady);
+            client.Send(writer);
         }
     }
 

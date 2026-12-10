@@ -19,8 +19,13 @@ lobby:
   crew: "CREW {{Count}}/{{Max}}"
   emptySlot: Waiting for a pilot...
   hostTag: HOST
-  youTag: YOU
   waitingForHost: Waiting for the host to start the run...
+  readyHint: Press READY once you've checked your crew.
+  ready: READY
+  unready: NOT READY
+  readyTag: READY
+  notReadyTag: NOT READY
+  needReady: Waiting for every pilot to press READY.
   needCrew: Pick crew members and an unlocked ship before starting.
   needPlayers: Waiting for another player to join.
   needAssignment: Every pilot needs at least one crew member.

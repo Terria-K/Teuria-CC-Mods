@@ -26,6 +26,7 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
     private static readonly UK BackUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
     private static readonly UK PortraitUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
     private static readonly UK ChatFieldUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
+    private static readonly UK ReadyUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
 
     private const int MaxAddressLength = 64;
     private const double PanelY = 31;
@@ -248,7 +249,8 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
 
         if (!client.IsHost)
         {
-            Draw.Text(Text("waitingForHost"), x, y + 2, DB.pinch, Colors.textFaint, maxWidth: LeftWidth - 20);
+            var hint = CrewRoster.IsReady(client.PlayerIndex) ? "waitingForHost" : "readyHint";
+            Draw.Text(Text(hint), x, y + 2, DB.pinch, Colors.textFaint, maxWidth: LeftWidth - 20);
         }
     }
 
@@ -296,14 +298,14 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
             }
 
             Draw.Text(CrewRoster.NameOf(i), x + 8, slotY + 6, DB.pinch, color);
-            double tagX = x + 8;
             if (i == NetConstants.HostIndex)
             {
-                tagX = Tag(Text("hostTag"), tagX, slotY + 18, Colors.cheevoGold);
+                Tag(Text("hostTag"), x + 8, slotY + 18, Colors.cheevoGold);
             }
-            if (i == client.PlayerIndex)
+            else
             {
-                Tag(Text("youTag"), tagX, slotY + 18, Colors.textBold);
+                bool isReady = CrewRoster.IsReady(i);
+                Tag(Text(isReady ? "readyTag" : "notReadyTag"), x + 8, slotY + 18, isReady ? Colors.healthBarHealth : Colors.textFaint);
             }
 
             RenderPortraits(g, CrewAssignment.DecksOf(i), x + RightWidth - 18, slotY + 1, client.IsHost);
@@ -350,7 +352,11 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
             bool configValid = runConfig.IsValid(g);
             bool enoughPlayers = client.LobbyPlayerCount >= 2;
             bool everyoneCrewed = CrewAssignment.EveryoneHasCrew();
-            string? blocker = !configValid ? "needCrew" : !enoughPlayers ? "needPlayers" : !everyoneCrewed ? "needAssignment" : null;
+            string? blocker = !configValid ? "needCrew"
+                : !enoughPlayers ? "needPlayers"
+                : !everyoneCrewed ? "needAssignment"
+                : !CrewRoster.EveryoneReady() ? "needReady"
+                : null;
             if (blocker is not null)
             {
                 Draw.Text(Text(blocker), cx, 22, DB.pinch, Colors.textFaint, align: TAlign.Center, maxWidth: 300);
@@ -362,6 +368,13 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
             Button(g, new Vec(cx - 64, Y), LeaveUK, Text("leave"));
             Button(g, new Vec(cx + 5, Y), BackUK, Text("back"));
             return;
+        }
+
+        if (client.IsConnected)
+        {
+            bool isReady = CrewRoster.IsReady(client.PlayerIndex);
+            var readyColor = isReady ? Colors.buttonBoxNormal : Colors.buttonNewRunShiny;
+            SharedArt.ButtonText(g, new Vec(cx - 128, Y), ReadyUK, Text(isReady ? "unready" : "ready"), readyColor, readyColor, onMouseDown: this);
         }
 
         if (client.Status != ConnectionStatus.Disconnected)
@@ -459,6 +472,10 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
         else if (b.key == StartUK)
         {
             StartRun(g);
+        }
+        else if (b.key == ReadyUK)
+        {
+            CrewRoster.SendReady(!CrewRoster.IsReady(ClientManager.Instance.PlayerIndex));
         }
         else if (b.key == LeaveUK)
         {
@@ -563,7 +580,7 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
         }
 
         CrewAssignment.UpdateAsHost(g.state);
-        if (!CrewAssignment.EveryoneHasCrew())
+        if (!CrewAssignment.EveryoneHasCrew() || !CrewRoster.EveryoneReady())
         {
             return;
         }

@@ -12,6 +12,7 @@ public sealed class ServerManager
     private readonly NetDataWriter writer = new();
     private readonly NetPeer?[] slots = new NetPeer?[NetConstants.MaxPlayers];
     private readonly string[] names = new string[NetConstants.MaxPlayers];
+    private readonly bool[] ready = new bool[NetConstants.MaxPlayers];
     private readonly bool[] departed = new bool[NetConstants.MaxPlayers];
     private readonly bool[] endTurnVotes = new bool[NetConstants.MaxPlayers];
     private readonly VoteBox<(int X, int Y)> mapVotes = new(breakTies: false);
@@ -126,6 +127,7 @@ public sealed class ServerManager
 
         slots[index] = peer;
         departed[index] = false;
+        ready[index] = false;
         names[index] = peer.Tag as string ?? "";
         peer.Tag = (byte)index;
         ModEntry.Instance.Logger.LogInformation("Player {index} connected from {endpoint}", index, peer);
@@ -146,6 +148,7 @@ public sealed class ServerManager
         ModEntry.Instance.Logger.LogInformation("Player {index} disconnected: {reason}", index, info.Reason);
         slots[index] = null;
         names[index] = "";
+        ready[index] = false;
         endTurnVotes[index] = false;
         if (runStarted && index != NetConstants.HostIndex)
         {
@@ -173,8 +176,9 @@ public sealed class ServerManager
         var type = (PacketType)reader.GetByte();
         switch (type)
         {
-            case PacketType.StartRun when sender == NetConstants.HostIndex:
+            case PacketType.StartRun when sender == NetConstants.HostIndex && EveryoneReady():
                 runStarted = true;
+                Array.Clear(ready);
                 Array.Clear(departed);
                 Array.Clear(endTurnVotes);
                 mapVotes.Clear();
@@ -200,6 +204,10 @@ public sealed class ServerManager
                 AnnounceDeparture(sender);
                 manager!.DisconnectPeer(peer);
                 break;
+            case PacketType.LobbyReady when sender != NetConstants.HostIndex:
+                ready[sender] = reader.GetBool();
+                BroadcastLobby();
+                break;
             case PacketType.Hello:
                 names[sender] = CrewRoster.Sanitize(reader.GetString());
                 BroadcastLobby();
@@ -209,6 +217,11 @@ public sealed class ServerManager
                 break;
             case PacketType.LobbyConfig when sender == NetConstants.HostIndex:
                 Relay(type, sender, reader, peer);
+                if (Array.IndexOf(ready, true) >= 0)
+                {
+                    Array.Clear(ready);
+                    BroadcastLobby();
+                }
                 break;
             case PacketType.NodeDialogue when sender == NetConstants.HostIndex:
             case PacketType.DialogueScript when sender == NetConstants.HostIndex:
@@ -500,6 +513,18 @@ public sealed class ServerManager
         writer.Put(node.Y);
     }
 
+    private bool EveryoneReady()
+    {
+        for (int i = 0; i < slots.Length; i++)
+        {
+            if (slots[i] is not null && i != NetConstants.HostIndex && !ready[i])
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private void BroadcastLobby()
     {
         Begin(PacketType.Lobby).Put((byte)PlayerCount);
@@ -509,6 +534,7 @@ public sealed class ServerManager
             {
                 writer.Put((byte)i);
                 writer.Put(names[i] ?? "");
+                writer.Put(i == NetConstants.HostIndex || ready[i]);
             }
         }
         manager!.SendToAll(writer, DeliveryMethod.ReliableOrdered);
