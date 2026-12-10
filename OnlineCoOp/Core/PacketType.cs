@@ -3,6 +3,7 @@ namespace Teuria.OnlineCoOp;
 public enum PacketType : byte
 {
     Welcome,
+    Hello,
     Lobby,
     StartRun,
     Actions,

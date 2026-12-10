@@ -3,6 +3,8 @@ lobby:
   openButton: CO-OP
   openButtonConnected: "CO-OP ({{Count}})"
   title: ONLINE CO-OP
+  name: Your name
+  namePlaceholder: Click to type a name
   address: Host address
   host: HOST
   join: JOIN

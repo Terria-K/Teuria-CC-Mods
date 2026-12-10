@@ -12,9 +12,11 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
     private enum Field
     {
         None,
+        Name,
         Address
     }
 
+    private static readonly UK NameFieldUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
     private static readonly UK AddressFieldUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
     private static readonly UK HostUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
     private static readonly UK JoinUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
@@ -35,6 +37,7 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
     private const double ButtonsY = 177;
 
     private static readonly StringBuilder address = new(DefaultAddress());
+    private static readonly StringBuilder name = new(CrewRoster.Settings.Name);
     private static readonly StringBuilder line = new();
 
     private Field editing;
@@ -54,6 +57,8 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
 
         Panel(LeftX, PanelY, LeftWidth, PanelHeight);
         Panel(RightX, PanelY, RightWidth, PanelHeight);
+
+        TextField(g, NameFieldUK, Text("name"), name, Field.Name, LeftX + 10, PanelY + 6);
 
         switch (ClientManager.Instance.Status)
         {
@@ -78,7 +83,7 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
         TextInput.SetCapturing(this, editing != Field.None);
         if (editing != Field.None && Input.ctrl && Input.GetKeyDown(Keys.V))
         {
-            Paste();
+            Paste(editing);
         }
 
         if (editing == Field.None)
@@ -88,6 +93,7 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
 
         bool submitted = editing switch
         {
+            Field.Name => TextInput.Apply(this, name, CrewRoster.MaxNameLength, CrewRoster.IsAllowedChar),
             Field.Address => TextInput.Apply(this, address, MaxAddressLength, IsAddressChar),
             _ => false
         };
@@ -227,7 +233,14 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
             line.Append('_');
         }
 
-        Draw.Text(line.ToString(), rect.x + 4, rect.y + 5, DB.pinch, Colors.textMain);
+        if (line.Length == 0 && field == Field.Name)
+        {
+            Draw.Text(Text("namePlaceholder"), rect.x + 4, rect.y + 5, DB.pinch, Colors.textFaint.fadeAlpha(0.6));
+        }
+        else
+        {
+            Draw.Text(line.ToString(), rect.x + 4, rect.y + 5, DB.pinch, Colors.textMain);
+        }
         g.Pop();
     }
 
@@ -247,6 +260,12 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
 
     public void OnMouseDown(G g, Box b)
     {
+        if (b.key == NameFieldUK)
+        {
+            StartEditing(Field.Name);
+            return;
+        }
+
         if (b.key == AddressFieldUK)
         {
             StartEditing(Field.Address);
@@ -297,14 +316,42 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
 
     private void StartEditing(Field field)
     {
+        if (editing == Field.Name && field != Field.Name)
+        {
+            CommitName();
+        }
         editing = field;
         error = null;
     }
 
     private void StopEditing()
     {
+        if (editing == Field.Name)
+        {
+            CommitName();
+        }
+        else if (editing == Field.Address)
+        {
+            CrewRoster.Settings.Address = address.ToString();
+            CrewRoster.SaveSettings();
+        }
+
         editing = Field.None;
         TextInput.SetCapturing(this, false);
+    }
+
+    private static void CommitName()
+    {
+        var sanitized = CrewRoster.Sanitize(name.ToString());
+        name.Clear().Append(sanitized);
+        if (sanitized == CrewRoster.Settings.Name)
+        {
+            return;
+        }
+
+        CrewRoster.Settings.Name = sanitized;
+        CrewRoster.SaveSettings();
+        CrewRoster.SendLocalName();
     }
 
     private void Host()
@@ -327,6 +374,8 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
     {
         if (TryParseAddress(out string host, out int port))
         {
+            CrewRoster.Settings.Address = address.ToString();
+            CrewRoster.SaveSettings();
             ClientManager.Instance.Connect(host, port);
         }
     }
@@ -389,24 +438,38 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
         return true;
     }
 
-    private static void Paste()
+    private static void Paste(Field field)
     {
         if (Clipboard.Get() is not { } pasted)
         {
             return;
         }
 
-        address.Clear();
+        var (target, max, accept) = field switch
+        {
+            Field.Name => (name, CrewRoster.MaxNameLength, (Func<char, bool>)CrewRoster.IsAllowedChar),
+            _ => (address, MaxAddressLength, IsAddressChar)
+        };
+
+        if (field == Field.Address)
+        {
+            target.Clear();
+        }
+
         foreach (char c in pasted.AsSpan().Trim())
         {
-            if (address.Length < MaxAddressLength && IsAddressChar(c))
+            if (target.Length < max && accept(c))
             {
-                address.Append(c);
+                target.Append(c);
             }
         }
     }
 
-    private static string DefaultAddress() => $"127.0.0.1:{NetConstants.DefaultPort}";
+    private static string DefaultAddress()
+    {
+        var saved = CrewRoster.Settings.Address;
+        return saved.Length > 0 ? saved : $"127.0.0.1:{NetConstants.DefaultPort}";
+    }
 
     private static bool IsAddressChar(char c) => char.IsLetterOrDigit(c) || c is '.' or ':' or '-';
 

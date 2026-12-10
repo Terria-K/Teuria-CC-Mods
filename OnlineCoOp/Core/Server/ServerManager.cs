@@ -11,6 +11,7 @@ public sealed class ServerManager
     private readonly EventBasedNetListener listener = new();
     private readonly NetDataWriter writer = new();
     private readonly NetPeer?[] slots = new NetPeer?[NetConstants.MaxPlayers];
+    private readonly string[] names = new string[NetConstants.MaxPlayers];
     private readonly bool[] endTurnVotes = new bool[NetConstants.MaxPlayers];
     private NetManager? manager;
     private bool runStarted;
@@ -62,6 +63,7 @@ public sealed class ServerManager
         manager = null;
         runStarted = false;
         Array.Clear(slots);
+        Array.Clear(names);
         Array.Clear(endTurnVotes);
     }
 
@@ -75,13 +77,15 @@ public sealed class ServerManager
             return;
         }
 
-        if (!request.Data.TryGetString(out var key) || key != NetConstants.ConnectionKey)
+        var data = request.Data;
+        if (!data.TryGetString(out var key) || key != NetConstants.ConnectionKey)
         {
             request.Reject();
             return;
         }
 
-        request.Accept();
+        string name = data.TryGetString(out var requested) ? CrewRoster.Sanitize(requested ?? "") : "";
+        request.Accept().Tag = name;
     }
 
     private void OnPeerConnected(NetPeer peer)
@@ -94,6 +98,7 @@ public sealed class ServerManager
         }
 
         slots[index] = peer;
+        names[index] = peer.Tag as string ?? "";
         peer.Tag = (byte)index;
         ModEntry.Instance.Logger.LogInformation("Player {index} connected from {endpoint}", index, peer);
 
@@ -112,6 +117,7 @@ public sealed class ServerManager
 
         ModEntry.Instance.Logger.LogInformation("Player {index} disconnected: {reason}", index, info.Reason);
         slots[index] = null;
+        names[index] = "";
         endTurnVotes[index] = false;
         BroadcastLobby();
         TryResolveEndTurn();
@@ -133,6 +139,10 @@ public sealed class ServerManager
                 Begin(PacketType.StartRun).Put((byte)PlayerCount);
                 writer.Put(reader.GetRemainingBytesSpan());
                 manager!.SendToAll(writer, DeliveryMethod.ReliableOrdered);
+                break;
+            case PacketType.Hello:
+                names[sender] = CrewRoster.Sanitize(reader.GetString());
+                BroadcastLobby();
                 break;
             case PacketType.Actions:
                 Relay(PacketType.Actions, sender, reader, null);
@@ -206,6 +216,7 @@ public sealed class ServerManager
             if (slots[i] is not null)
             {
                 writer.Put((byte)i);
+                writer.Put(names[i] ?? "");
             }
         }
         manager!.SendToAll(writer, DeliveryMethod.ReliableOrdered);

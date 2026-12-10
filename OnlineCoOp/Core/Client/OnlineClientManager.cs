@@ -43,6 +43,7 @@ public sealed class ClientManager
         manager.Start();
         var request = new NetDataWriter();
         request.Put(NetConstants.ConnectionKey);
+        request.Put(CrewRoster.Sanitize(CrewRoster.Settings.Name));
         server = manager.Connect(host, port, request);
         Status = server is null ? ConnectionStatus.Disconnected : ConnectionStatus.Connecting;
     }
@@ -109,7 +110,8 @@ public sealed class ClientManager
         CrewRoster.Clear();
         for (int i = 0; i < LobbyPlayerCount; i++)
         {
-            CrewRoster.Set(reader.GetByte());
+            int index = reader.GetByte();
+            CrewRoster.Set(index, reader.GetString());
         }
     }
 
