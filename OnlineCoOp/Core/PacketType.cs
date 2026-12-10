@@ -14,6 +14,8 @@ public enum PacketType : byte
     MapVote,
     MapVotes,
     MapTravel,
+    ArtifactGained,
+    ArtifactLost,
     LobbyConfig
 }
 

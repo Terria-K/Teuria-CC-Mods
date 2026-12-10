@@ -29,6 +29,10 @@ public static class StateHiddenPatches
             .First(m => m.Name.StartsWith("<PopulateRun>") && m.ReturnType == typeof(Route));
     }
 
+    public static void Prefix() => ArtifactSync.Suppress();
+
+    public static void Finalizer() => ArtifactSync.Release();
+
     public static void Postfix()
     {
         if (!CoOpSession.IsActive)

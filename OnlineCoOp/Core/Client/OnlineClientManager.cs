@@ -154,6 +154,14 @@ public sealed class ClientManager
                 case PacketType.EndTurnResolved:
                     CoOpSession.ResolveEndTurn();
                     break;
+                case PacketType.ArtifactGained:
+                    reader.GetByte();
+                    ArtifactSync.ApplyGained(MG.inst.g.state, reader.GetRemainingBytesSpan());
+                    break;
+                case PacketType.ArtifactLost:
+                    reader.GetByte();
+                    ArtifactSync.ApplyLost(MG.inst.g.state, reader.GetString());
+                    break;
                 case PacketType.MapVotes:
                     ClientMessages.MapVotes(reader);
                     break;

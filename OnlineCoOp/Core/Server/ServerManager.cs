@@ -156,6 +156,8 @@ public sealed class ServerManager
                 Relay(type, sender, reader, peer);
                 break;
             case PacketType.StatusDelta:
+            case PacketType.ArtifactGained:
+            case PacketType.ArtifactLost:
                 Relay(type, sender, reader, peer);
                 break;
             case PacketType.EndTurn:
