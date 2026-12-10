@@ -24,10 +24,14 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
     private static readonly UK StartUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
     private static readonly UK LeaveUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
     private static readonly UK BackUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
+    private static readonly UK CopyUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
     private static readonly UK PortraitUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
     private static readonly UK ChatFieldUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
     private static readonly UK ReadyUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
+    private static readonly UK ShareUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
+    private static readonly UK EyeUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
 
+    private const int MaxSharedAddresses = 4;
     private const int MaxAddressLength = 64;
     private const double PanelY = 31;
     private const double PanelHeight = 142;
@@ -36,6 +40,8 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
     private const double RightX = 248;
     private const double RightWidth = 196;
     private const double FieldHeight = 17;
+    private const double EyeWidth = 17;
+    private const double EyeHeight = 18;
     private const double SlotHeight = 35;
     private const double SlotGap = 2;
     private const double ButtonsY = 177;
@@ -49,10 +55,13 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
     private static readonly StringBuilder name = new(CrewRoster.Settings.Name);
     private static readonly StringBuilder line = new();
     private static readonly StringBuilder chatDraft = new();
+    private static List<HostAddress> shareAddresses = [];
 
     private readonly Dictionary<Deck, Character> portraits = [];
     private Field editing;
     private string? error;
+    private double copiedTimer;
+    private int copiedShare = -1;
 
     public override bool GetShowCockpit() => false;
 
@@ -60,6 +69,7 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
 
     public override void Render(G g)
     {
+        copiedTimer = Math.Max(0, copiedTimer - g.dt);
         UpdateTyping();
 
         g.Push(rect: new Rect(), onInputPhase: this);
@@ -77,7 +87,7 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
                 RenderConnect(g);
                 break;
             case ConnectionStatus.Connecting:
-                Draw.Text(Text("connecting", new { Address = address.ToString() }), LeftX + LeftWidth / 2, PanelY + 60, DB.pinch, Colors.textMain, align: TAlign.Center, maxWidth: LeftWidth - 16);
+                Draw.Text(Text("connecting", new { Address = Shown(address.ToString()) }), LeftX + LeftWidth / 2, PanelY + 60, DB.pinch, Colors.textMain, align: TAlign.Center, maxWidth: LeftWidth - 16);
                 break;
             case ConnectionStatus.Connected:
                 RenderSession(g);
@@ -218,7 +228,8 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
 
     private void RenderConnect(G g)
     {
-        TextField(g, AddressFieldUK, Text("address"), address, Field.Address, LeftX + 10, PanelY + 40);
+        TextField(g, AddressFieldUK, Text("address"), address, Field.Address, LeftX + 10, PanelY + 40, LeftWidth - 23 - EyeWidth);
+        EyeButton(g, LeftX + LeftWidth - 10 - EyeWidth, PanelY + 48);
         if (editing != Field.None)
         {
             Draw.Text(Text("pasteHint"), LeftX + LeftWidth / 2, PanelY + 78, DB.pinch, Colors.textFaint, align: TAlign.Center);
@@ -251,6 +262,41 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
         {
             var hint = CrewRoster.IsReady(client.PlayerIndex) ? "waitingForHost" : "readyHint";
             Draw.Text(Text(hint), x, y + 2, DB.pinch, Colors.textFaint, maxWidth: LeftWidth - 20);
+            return;
+        }
+
+        if (shareAddresses.Count == 0)
+        {
+            Draw.Text(Text("noShareAddress"), x, y, DB.pinch, Colors.textFaint, maxWidth: LeftWidth - 20);
+            return;
+        }
+
+        int port = ServerManager.Instance.Port;
+        double rowWidth = LeftWidth - 23 - EyeWidth;
+        EyeButton(g, x + rowWidth + 3, y - 4);
+        for (int i = 0; i < Math.Min(MaxSharedAddresses, shareAddresses.Count); i++)
+        {
+            var share = shareAddresses[i];
+            var box = g.Push(new UIKey(ShareUK, i), new Rect(x - 2, y - 2, rowWidth + 2, 10), onMouseDown: this);
+            bool hover = box.IsHover();
+            if (hover)
+            {
+                Draw.Rect(x - 2, y - 2, rowWidth + 2, 10, Colors.textFaint.fadeAlpha(0.15));
+            }
+
+            var label = share.Kind switch
+            {
+                AddressKind.Tailscale => "shareTailscale",
+                AddressKind.Vpn => "shareVpn",
+                _ => "shareLan"
+            };
+            bool copied = copiedTimer > 0 && copiedShare == i;
+            Draw.Text(Text(label), x, y, DB.pinch, Colors.textFaint);
+            Draw.Text(copied ? Text("copied") : Shown($"{share.Address}:{port}"), x + rowWidth - 2, y, DB.pinch,
+                copied ? Colors.healthBarHealth : hover ? Colors.textBold : share.OutboundOnly ? Colors.textFaint : Colors.textMain,
+                align: TAlign.Right);
+            g.Pop();
+            y += 11;
         }
     }
 
@@ -366,7 +412,8 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
             var startColor = canStart ? Colors.buttonNewRunShiny : Colors.buttonInactive;
             SharedArt.ButtonText(g, new Vec(cx - 128, Y), StartUK, Text("start"), startColor, startColor, inactive: !canStart, onMouseDown: this);
             Button(g, new Vec(cx - 64, Y), LeaveUK, Text("leave"));
-            Button(g, new Vec(cx + 5, Y), BackUK, Text("back"));
+            Button(g, new Vec(cx + 5, Y), CopyUK, Text(copiedTimer > 0 && copiedShare == 0 ? "copied" : "copy"), inactive: shareAddresses.Count == 0);
+            Button(g, new Vec(cx + 69, Y), BackUK, Text("back"));
             return;
         }
 
@@ -387,17 +434,25 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
         Button(g, new Vec(cx - 30, Y), BackUK, Text("back"));
     }
 
-    private void TextField(G g, UK key, string label, StringBuilder text, Field field, double x, double y)
+    private void TextField(G g, UK key, string label, StringBuilder text, Field field, double x, double y, double width = LeftWidth - 20)
     {
         Draw.Text(label, x, y, DB.pinch, Colors.textFaint);
-        var box = g.Push(key, new Rect(x, y + 9, LeftWidth - 20, FieldHeight), onMouseDown: this);
+        var box = g.Push(key, new Rect(x, y + 9, width, FieldHeight), onMouseDown: this);
         var rect = box.rect;
         bool active = editing == field;
         var border = active ? Colors.textBold : box.IsHover() ? Colors.textMain : Colors.buttonBoxNormal;
         Draw.Rect(rect.x - 1, rect.y - 1, rect.w + 2, rect.h + 2, border);
         Draw.Rect(rect.x, rect.y, rect.w, rect.h, Colors.black);
 
-        line.Clear().Append(text);
+        line.Clear();
+        if (field == Field.Address && !active)
+        {
+            line.Append(Shown(text.ToString()));
+        }
+        else
+        {
+            line.Append(text);
+        }
         if (active && g.time % 1.0 < 0.5)
         {
             line.Append('_');
@@ -485,6 +540,19 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
         {
             Close(g);
         }
+        else if (b.key == EyeUK)
+        {
+            CrewRoster.Settings.ShowAddresses = !CrewRoster.Settings.ShowAddresses;
+            CrewRoster.SaveSettings();
+        }
+        else if (b.key == CopyUK)
+        {
+            CopyShare(0);
+        }
+        else if (b.key is { } shareKey && shareKey.k == ShareUK)
+        {
+            CopyShare(shareKey.v);
+        }
     }
 
     public void OnInputPhase(G g, Box b)
@@ -557,6 +625,7 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
             return;
         }
 
+        shareAddresses = HostAddresses.Find();
         ClientManager.Instance.Connect("127.0.0.1", port);
     }
 
@@ -590,6 +659,44 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
         CrewAssignment.Write(writer);
         HostProgress.Write(writer, g.state);
         client.Send(writer);
+    }
+
+    private void EyeButton(G g, double x, double y)
+    {
+        var box = g.Push(EyeUK, new Rect(x, y, EyeWidth, EyeHeight), onMouseDown: this);
+        bool shown = CrewRoster.Settings.ShowAddresses;
+        bool pressed = box.IsHover() && Input.mouseLeft;
+        var sprite = shown
+            ? pressed ? Icons.EyeOpenPressed : Icons.EyeOpen
+            : pressed ? Icons.EyeClosedPressed : Icons.EyeClosed;
+        Icons.Draw(sprite, box.rect.x, box.rect.y, box.IsHover() ? Colors.white : Colors.white.fadeAlpha(0.8));
+        g.Pop();
+    }
+
+    private static string Shown(string text)
+    {
+        if (CrewRoster.Settings.ShowAddresses)
+        {
+            return text;
+        }
+
+        int portStart = text.LastIndexOf(':');
+        var masked = new StringBuilder(text.Length);
+        for (int i = 0; i < text.Length; i++)
+        {
+            char c = text[i];
+            masked.Append(portStart >= 0 && i >= portStart || c == '.' ? c : '*');
+        }
+        return masked.ToString();
+    }
+
+    private void CopyShare(int index)
+    {
+        if (index < shareAddresses.Count && Clipboard.Set($"{shareAddresses[index].Address}:{ServerManager.Instance.Port}"))
+        {
+            copiedShare = index;
+            copiedTimer = 1.5;
+        }
     }
 
     private static void Leave()

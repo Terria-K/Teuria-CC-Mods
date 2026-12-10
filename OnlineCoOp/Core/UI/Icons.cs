@@ -19,6 +19,10 @@ public static class Icons
     public static readonly Spr? Talk = Find("icons_talk");
     public static readonly Spr? Drone = Find("icons_drone");
     public static readonly Spr? Mine = Find("icons_spaceMine");
+    public static readonly Spr? EyeOpen = Find("buttons_eyeball_on");
+    public static readonly Spr? EyeOpenPressed = Find("buttons_eyeball_on_down");
+    public static readonly Spr? EyeClosed = Find("buttons_eyeball_off");
+    public static readonly Spr? EyeClosedPressed = Find("buttons_eyeball_off_down");
 
     private static Spr? Find(string name) => Enum.TryParse<Spr>(name, out var sprite) ? sprite : null;
 

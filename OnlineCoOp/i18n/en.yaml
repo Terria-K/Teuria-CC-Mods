@@ -12,7 +12,13 @@ lobby:
   leave: LEAVE
   cancel: CANCEL
   back: BACK
+  copy: COPY
+  copied: COPIED!
   pasteHint: Ctrl+V to paste, Enter to confirm
+  shareTailscale: Tailscale
+  shareLan: LAN
+  shareVpn: VPN
+  noShareAddress: No Tailscale or LAN address found. Share your public IP and forward the UDP port.
   connecting: "Connecting to {{Address}}..."
   hosting: "Hosting on port {{Port}}"
   joined: "Aboard as {{Name}}"

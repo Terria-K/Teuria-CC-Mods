@@ -7,6 +7,7 @@ public sealed class CoOpSettings
 {
     public string Name { get; set; } = "";
     public string Address { get; set; } = "";
+    public bool ShowAddresses { get; set; }
 }
 
 public static class CrewRoster
