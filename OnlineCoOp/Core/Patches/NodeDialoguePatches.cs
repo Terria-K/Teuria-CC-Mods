@@ -1,3 +1,4 @@
+using Newtonsoft.Json;
 using daisyowl.text;
 using HarmonyLib;
 using Teuria.OnlineCoOp.TheClient;
@@ -95,6 +96,7 @@ public static class NodeDialoguePatches
 
 public sealed class AwaitHostDialogue(Vec node) : Route
 {
+    [JsonProperty] private readonly Vec node = node;
     private bool leaving;
 
     public override bool GetShowCockpit() => false;

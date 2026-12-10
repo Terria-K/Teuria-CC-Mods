@@ -1,3 +1,4 @@
+using Newtonsoft.Json;
 using daisyowl.text;
 using HarmonyLib;
 using Teuria.OnlineCoOp.TheClient;
@@ -120,6 +121,9 @@ public static class DialogueScriptSync
 
 public sealed class AwaitHostScript(int seq, string? requested, OnDone? onDone) : Route
 {
+    [JsonProperty] private readonly int seq = seq;
+    [JsonProperty] private readonly string? requested = requested;
+    [JsonProperty] private readonly OnDone? onDone = onDone;
     private bool leaving;
 
     public override bool GetShowCockpit() => false;

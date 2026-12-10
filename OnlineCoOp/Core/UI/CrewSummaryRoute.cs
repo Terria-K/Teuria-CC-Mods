@@ -6,6 +6,8 @@ namespace Teuria.OnlineCoOp;
 
 public sealed class CrewSummaryRoute(RunSummaryRoute summaryRoute) : Route, OnMouseDown, OnInputPhase
 {
+    public RunSummaryRoute Summary => summaryRoute;
+
     private static readonly UK DoneUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
     private static readonly UK TipUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
 
