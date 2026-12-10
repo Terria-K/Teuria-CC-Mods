@@ -16,8 +16,15 @@ public enum PacketType : byte
     MapTravel,
     ArtifactGained,
     ArtifactLost,
+    ChoicePick,
+    ChoiceResolved,
+    NodeDialogue,
     CombatReady,
     CombatGo,
+    ChoiceVote,
+    ChoiceVotes,
+    ChoiceDecide,
+    DialogueScript,
     LobbyConfig
 }
 

@@ -19,10 +19,15 @@ public static class CoOpSession
     public static Vec?[] MapVotes { get; } = new Vec?[NetConstants.MaxPlayers];
     public static Vec? PendingTravel { get; set; }
 
+    public static List<ChoicePick> PendingPicks { get; } = [];
+    public static ChoiceTally? ChoiceVotes { get; set; }
+
     public static int CombatIndex { get; private set; }
     public static int CombatGoIndex { get; set; }
 
     public static bool IsWaitingToBoard => IsActive && CombatGoIndex < CombatIndex;
+
+    public static NodeDialogue? PendingNodeDialogue { get; set; }
 
     public static double EnemyScaling => 1.0 + NetConstants.EnemyScalingPerExtraPlayer * (PlayerCount - 1);
 
@@ -30,7 +35,11 @@ public static class CoOpSession
     {
         CoOpRng.Reset(seed, localIndex);
         ActionCapture.ResetOutstanding();
+        DialogueScriptSync.Reset();
+        ChoiceVotes = null;
         EndTurnVoteSent = false;
+        PendingNodeDialogue = null;
+        PendingPicks.Clear();
         CombatIndex = 0;
         CombatGoIndex = 0;
         IsActive = true;
@@ -63,11 +72,16 @@ public static class CoOpSession
         EndTurnVotes = 0;
         PendingTravel = null;
         Array.Clear(MapVotes);
+        PendingNodeDialogue = null;
+        PendingPicks.Clear();
+        ChoiceVotes = null;
         EndTurnReleased = PendingEndTurn is not null;
     }
 
     public static int BeginCombat()
     {
+        PendingPicks.Clear();
+        ChoiceVotes = null;
         ActionCapture.ResetOutstanding();
         return ++CombatIndex;
     }

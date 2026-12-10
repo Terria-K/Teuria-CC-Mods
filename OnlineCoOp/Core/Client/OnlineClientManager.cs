@@ -162,8 +162,38 @@ public sealed class ClientManager
                     reader.GetByte();
                     ArtifactSync.ApplyLost(MG.inst.g.state, reader.GetString());
                     break;
+                case PacketType.ChoiceResolved:
+                    reader.GetByte();
+                    DialogueSyncPatches.Enqueue(new ChoicePick(
+                        reader.GetByte(),
+                        reader.GetString(),
+                        reader.GetInt(),
+                        reader.GetInt(),
+                        reader.GetBool(),
+                        reader.GetString()
+                    ));
+                    break;
                 case PacketType.CombatGo:
                     CoOpSession.CombatGoIndex = Math.Max(CoOpSession.CombatGoIndex, reader.GetInt());
+                    break;
+                case PacketType.NodeDialogue:
+                    reader.GetByte();
+                    CoOpSession.PendingNodeDialogue = new NodeDialogue(
+                        new Vec(reader.GetInt(), reader.GetInt()),
+                        reader.GetString(),
+                        reader.GetUInt(),
+                        reader.GetUInt()
+                    );
+                    break;
+                case PacketType.ChoiceVotes:
+                    DialogueSyncPatches.ReceiveVotes(reader);
+                    break;
+                case PacketType.ChoiceDecide:
+                    DialogueSyncPatches.Decide(MG.inst.g, reader.GetByte(), reader.GetString(), reader.GetInt(), reader.GetInt());
+                    break;
+                case PacketType.DialogueScript:
+                    reader.GetByte();
+                    DialogueScriptSync.Receive(reader.GetInt(), reader.GetString(), reader.GetUInt());
                     break;
                 case PacketType.MapVotes:
                     ClientMessages.MapVotes(reader);

@@ -15,9 +15,12 @@ public sealed class VoteBox<T> where T : struct
 
     public void Clear() => Array.Clear(votes);
 
-    public bool TryResolve(NetPeer?[] slots, out T winner)
+    public bool TryResolve(NetPeer?[] slots, out T winner) => TryResolve(slots, out winner, out _);
+
+    public bool TryResolve(NetPeer?[] slots, out T winner, out int firstVoter)
     {
         winner = default;
+        firstVoter = -1;
         int players = 0;
         int cast = 0;
         tally.Clear();
@@ -57,6 +60,13 @@ public sealed class VoteBox<T> where T : struct
         }
 
         winner = leaders[Random.Shared.Next(leaders.Count)];
+        for (int i = 0; i < votes.Length && firstVoter < 0; i++)
+        {
+            if (slots[i] is not null && EqualityComparer<T?>.Default.Equals(votes[i], winner))
+            {
+                firstVoter = i;
+            }
+        }
         Clear();
         return true;
     }

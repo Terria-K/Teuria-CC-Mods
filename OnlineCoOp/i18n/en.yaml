@@ -37,3 +37,9 @@ combat:
 
 map:
   voting: "Vote for the next destination ({{Votes}}/{{Players}})"
+  waitingForHost: Waiting for the host's ship to arrive...
+
+dialogue:
+  voting: "Crew vote ({{Votes}}/{{Players}})"
+  voteLine: "{{Name}}: {{Choice}}"
+  waitingForHost: Waiting for the host's story to catch up...

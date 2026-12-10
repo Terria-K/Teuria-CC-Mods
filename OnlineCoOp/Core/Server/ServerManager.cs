@@ -14,8 +14,11 @@ public sealed class ServerManager
     private readonly string[] names = new string[NetConstants.MaxPlayers];
     private readonly bool[] endTurnVotes = new bool[NetConstants.MaxPlayers];
     private readonly VoteBox<(int X, int Y)> mapVotes = new();
+    private readonly VoteBox<int> choiceVotes = new();
     private readonly int[] combatReady = new int[NetConstants.MaxPlayers];
     private int combatGo;
+    private string choiceScript = "";
+    private int choiceLine = -1;
     private NetManager? manager;
     private bool runStarted;
 
@@ -76,6 +79,9 @@ public sealed class ServerManager
     {
         Array.Clear(combatReady);
         combatGo = 0;
+        choiceVotes.Clear();
+        choiceScript = "";
+        choiceLine = -1;
     }
 
     public void Poll() => manager?.PollEvents();
@@ -132,9 +138,11 @@ public sealed class ServerManager
         endTurnVotes[index] = false;
         mapVotes.Remove(index);
         combatReady[index] = 0;
+        choiceVotes.Remove(index);
         BroadcastLobby();
         TryResolveEndTurn();
         ResolveMapVote();
+        ResolveChoiceVote();
         TryStartCombat();
     }
 
@@ -167,6 +175,13 @@ public sealed class ServerManager
             case PacketType.LobbyConfig when sender == NetConstants.HostIndex:
                 Relay(type, sender, reader, peer);
                 break;
+            case PacketType.NodeDialogue when sender == NetConstants.HostIndex:
+            case PacketType.DialogueScript when sender == NetConstants.HostIndex:
+                Relay(type, sender, reader, peer);
+                break;
+            case PacketType.ChoiceVote:
+                CastChoiceVote(sender, reader);
+                break;
             case PacketType.StatusDelta:
             case PacketType.ArtifactGained:
             case PacketType.ArtifactLost:
@@ -179,6 +194,9 @@ public sealed class ServerManager
             case PacketType.MapVote:
                 mapVotes.Cast(sender, (reader.GetInt(), reader.GetInt()));
                 ResolveMapVote();
+                break;
+            case PacketType.ChoicePick when sender == NetConstants.HostIndex:
+                Relay(PacketType.ChoiceResolved, sender, reader, null);
                 break;
             case PacketType.CombatReady:
                 combatReady[sender] = Math.Max(combatReady[sender], reader.GetInt());
@@ -235,6 +253,51 @@ public sealed class ServerManager
 
         Array.Clear(endTurnVotes);
         Begin(PacketType.EndTurnResolved);
+        manager!.SendToAll(writer, DeliveryMethod.ReliableOrdered);
+    }
+
+    private void CastChoiceVote(byte sender, NetPacketReader reader)
+    {
+        string script = reader.GetString();
+        int line = reader.GetInt();
+        int choice = reader.GetInt();
+        if (script != choiceScript || line != choiceLine)
+        {
+            choiceVotes.Clear();
+            choiceScript = script;
+            choiceLine = line;
+        }
+
+        choiceVotes.Cast(sender, choice);
+        ResolveChoiceVote();
+    }
+
+    private void ResolveChoiceVote()
+    {
+        if (choiceLine < 0)
+        {
+            return;
+        }
+
+        if (choiceVotes.TryResolve(slots, out int choice, out int owner))
+        {
+            if (slots[NetConstants.HostIndex] is { } host)
+            {
+                Begin(PacketType.ChoiceDecide).Put((byte)owner);
+                writer.Put(choiceScript);
+                writer.Put(choiceLine);
+                writer.Put(choice);
+                host.Send(writer, DeliveryMethod.ReliableOrdered);
+            }
+
+            choiceLine = -1;
+            choiceScript = "";
+            return;
+        }
+
+        Begin(PacketType.ChoiceVotes).Put(choiceScript);
+        writer.Put(choiceLine);
+        choiceVotes.Write(writer, slots, static (w, vote) => w.Put(vote));
         manager!.SendToAll(writer, DeliveryMethod.ReliableOrdered);
     }
 

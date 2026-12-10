@@ -90,6 +90,7 @@ public static class MapRoutePatches
         }
 
         CoOpSession.PendingTravel = null;
+        CoOpSession.PendingPicks.Clear();
         var map = state.map;
         if (!map.markers.ContainsKey(key))
         {
