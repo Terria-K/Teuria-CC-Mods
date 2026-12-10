@@ -40,9 +40,10 @@ public static class ClientMessages
             return;
         }
 
-        CoOpSession.Begin(localIndex, playerCount, seed, crew);
-
         var state = MG.inst.g.state;
+        CoOpSession.Begin(localIndex, playerCount, seed, crew);
+        HostProgress.Begin(reader, state);
+
         state.CleanupDailyRun();
         state.PopulateRun(ship, null, chars, false, difficulty, seed, true);
     }

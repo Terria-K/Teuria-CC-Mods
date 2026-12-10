@@ -73,6 +73,7 @@ public static class CoOpSession
     public static void End()
     {
         IsActive = false;
+        HostProgress.End();
         EndTurnVotes = 0;
         PendingTravel = null;
         Array.Clear(MapVotes);

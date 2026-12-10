@@ -571,6 +571,7 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
         var writer = client.Begin(PacketType.StartRun);
         writer.Put((uint)Mutil.NextRandInt());
         CrewAssignment.Write(writer);
+        HostProgress.Write(writer, g.state);
         client.Send(writer);
     }
 
