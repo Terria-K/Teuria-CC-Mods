@@ -118,6 +118,24 @@ public static class CoOpSession
         }
     }
 
+    public static Color ColorOf(int player)
+    {
+        if (!IsActive)
+        {
+            return CrewAssignment.ColorOf(player);
+        }
+
+        Deck? first = null;
+        foreach (var (deck, owner) in Owners)
+        {
+            if (owner == player && (first is null || deck < first))
+            {
+                first = deck;
+            }
+        }
+        return first is { } lead && DB.decks.TryGetValue(lead, out var def) ? def.color : CrewRoster.ColorOf(player);
+    }
+
     public static bool IsForeignCard(Card card) => IsForeignDeck(card.GetMeta().deck);
 
     public static bool IsForeignDeck(Deck deck)

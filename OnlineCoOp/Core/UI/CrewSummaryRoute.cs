@@ -147,10 +147,16 @@ public sealed class CrewSummaryRoute(RunSummaryRoute summaryRoute) : Route, OnMo
         return x - 10;
     }
 
+    private Color ColorOf(int index)
+    {
+        var crew = players[index].Crew;
+        return crew.Count > 0 && DB.decks.TryGetValue(crew[0], out var deck) ? deck.color : CrewRoster.ColorOf(index);
+    }
+
     private void RenderPlayerCard(G g, int index, int rank, double x)
     {
         var stats = players[index];
-        var color = CrewRoster.ColorOf(index);
+        var color = ColorOf(index);
         var accent = rank == 0 ? Colors.cheevoGold : color;
         var rankColor = Color.Lerp(accent, Colors.white, 0.6);
         double y = CardY;
@@ -158,7 +164,7 @@ public sealed class CrewSummaryRoute(RunSummaryRoute summaryRoute) : Route, OnMo
 
         Draw.Rect(x + WindowX, y + WindowY, WindowWidth, WindowHeight, Colors.black.fadeAlpha(0.92));
         Draw.Sprite(ModEntry.Instance.PlayerCardSprite, x - 1, y - 1, color: color);
-        Draw.Sprite(ModEntry.Instance.PlayerCardGrilleSprite, x + 90, y, color: color);
+        Draw.Sprite(ModEntry.Instance.PlayerCardGrilleSprite, x + 90, y, color: Color.Lerp(color, Colors.white, 0.5));
 
         Draw.Text(Fit(stats.Name, 78), x + 8, y + 4, DB.pinch, Colors.textBold, outline: Colors.black);
         BigNumbers.Render(rank + 1, x + 7, y + 18, rankColor);
@@ -233,7 +239,7 @@ public sealed class CrewSummaryRoute(RunSummaryRoute summaryRoute) : Route, OnMo
         foreach (int index in ranking)
         {
             var stats = players[index];
-            var color = CrewRoster.ColorOf(index);
+            var color = ColorOf(index);
             Draw.Rect(x, y, 2, 10 + SourcesPerPlayer * 14, color);
             Draw.Text(Fit(stats.Name, 90), x + 6, y + 1, DB.pinch, color);
             var hitLabel = Text("biggestHit", new { Amount = Format(stats.BiggestHit) });
@@ -293,7 +299,7 @@ public sealed class CrewSummaryRoute(RunSummaryRoute summaryRoute) : Route, OnMo
             double y = GivenY + 16;
             foreach (int index in ranking.OrderByDescending(i => players[i][kind]))
             {
-                var color = CrewRoster.ColorOf(index);
+                var color = ColorOf(index);
                 int value = players[index][kind];
                 Draw.Text(Fit(players[index].Name, 36), x + 4, y, DB.pinch, color);
                 Bar(x + 42, y + 3, 26, (double)value / best, color);

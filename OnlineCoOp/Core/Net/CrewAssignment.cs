@@ -53,6 +53,19 @@ public static class CrewAssignment
         return decks;
     }
 
+    public static Color ColorOf(int player)
+    {
+        Deck? first = null;
+        foreach (var (deck, owner) in owners)
+        {
+            if (owner == player && (first is null || deck < first))
+            {
+                first = deck;
+            }
+        }
+        return first is { } lead && DB.decks.TryGetValue(lead, out var def) ? def.color : CrewRoster.ColorOf(player);
+    }
+
     public static bool EveryoneHasCrew()
     {
         foreach (int player in PresentPlayers)

@@ -71,7 +71,7 @@ public static class MapRoutePatches
             }
 
             var pos = origin + map.GetMarkerPos(node);
-            var color = label.Length > 0 && votes.Count(v => v == node) == 1 ? CrewRoster.ColorOf(i) : Colors.textBold;
+            var color = label.Length > 0 && votes.Count(v => v == node) == 1 ? CoOpSession.ColorOf(i) : Colors.textBold;
             Draw.Text(label.ToString(), pos.x, pos.y - 22, DB.pinch, color, align: TAlign.Center, outline: Colors.black);
         }
 

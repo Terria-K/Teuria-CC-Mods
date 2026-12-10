@@ -38,7 +38,7 @@ public sealed class CrewOverlay : OnMouseDown
 
     private static bool IsInCrewCombat(G g) => CoOpSession.IsActive && g.state.route is Combat;
 
-    public static Color ColorOf(int player) => CrewRoster.ColorOf(player);
+    public static Color ColorOf(int player) => CoOpSession.ColorOf(player);
 
     public void AfterKeyboard()
     {

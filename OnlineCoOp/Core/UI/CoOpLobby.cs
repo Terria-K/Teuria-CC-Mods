@@ -129,7 +129,7 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
         for (int i = first; i < lines.Count; i++)
         {
             var entry = lines[i];
-            var color = entry.IsNotice ? Colors.textFaint : CrewRoster.ColorOf(entry.Sender);
+            var color = entry.IsNotice ? Colors.textFaint : CrewAssignment.ColorOf(entry.Sender);
             Draw.Rect(ChatX + 2, y + 1, 2, 5, color);
             y += Draw.Text(ChatLineText(entry), textX, y, DB.pinch, color, maxWidth: maxWidth).h + 1;
         }
@@ -139,7 +139,7 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
         var rect = box.rect;
         bool active = editing == Field.Chat;
         Draw.Rect(rect.x, rect.y, rect.w, rect.h, active ? Colors.black : Colors.black.fadeAlpha(0.6));
-        Draw.Rect(rect.x, rect.y, 2, rect.h, connected ? CrewRoster.ColorOf(ClientManager.Instance.PlayerIndex) : Colors.textFaint);
+        Draw.Rect(rect.x, rect.y, 2, rect.h, connected ? CrewAssignment.ColorOf(ClientManager.Instance.PlayerIndex) : Colors.textFaint);
 
         if (!connected)
         {
@@ -333,7 +333,7 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
         {
             double slotY = y + i * (SlotHeight + SlotGap);
             bool present = client.IsConnected && CrewRoster.IsPresent(i);
-            var color = CrewRoster.ColorOf(i);
+            var color = CrewAssignment.ColorOf(i);
             Draw.Rect(x, slotY, RightWidth - 16, SlotHeight, present ? color.fadeAlpha(0.12) : Colors.black);
             Draw.Rect(x, slotY, 2, SlotHeight, present ? color : Colors.textFaint.fadeAlpha(0.3));
 
