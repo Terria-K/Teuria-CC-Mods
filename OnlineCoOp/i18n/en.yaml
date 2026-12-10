@@ -47,6 +47,10 @@ chat:
   joined: "{{Name}} joined the crew."
   left: "{{Name}} left the crew."
   renamed: "{{Old}} is now {{Name}}."
+  suggestion: "{{From}} suggests {{To}} play {{Card}}"
+  suggestedBy: "{{From}} suggests"
+  peekTitle: "{{Name}}'s hand"
+  peekHint: Click a card to suggest it. Tab for the next player, Esc to close.
 
 dialogue:
   voting: "Crew vote ({{Votes}}/{{Players}})"

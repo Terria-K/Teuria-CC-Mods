@@ -190,10 +190,12 @@ public sealed class ServerManager
                 CastChoiceVote(sender, reader);
                 break;
             case PacketType.Chat:
+            case PacketType.CardSuggestion:
                 Relay(type, sender, reader, null);
                 break;
             case PacketType.StatusDelta:
             case PacketType.HullDelta:
+            case PacketType.HandSnapshot:
             case PacketType.ArtifactGained:
             case PacketType.ArtifactLost:
                 Relay(type, sender, reader, peer);

@@ -235,6 +235,12 @@ public sealed class ClientManager
                 case PacketType.Chat:
                     CrewChat.Receive(reader.GetByte(), reader.GetString());
                     break;
+                case PacketType.HandSnapshot:
+                    CrewHands.ReceiveSnapshot(reader.GetByte(), reader.GetInt(), reader.GetRemainingBytesSpan());
+                    break;
+                case PacketType.CardSuggestion:
+                    CrewHands.ReceiveSuggestion(reader.GetByte(), reader.GetByte(), reader.GetInt(), reader.GetString());
+                    break;
                 case PacketType.ChoiceVotes:
                     DialogueSyncPatches.ReceiveVotes(reader);
                     break;

@@ -22,6 +22,8 @@ public enum PacketType : byte
     CombatReady,
     CombatGo,
     Chat,
+    HandSnapshot,
+    CardSuggestion,
     ChoiceVote,
     ChoiceVotes,
     ChoiceDecide,

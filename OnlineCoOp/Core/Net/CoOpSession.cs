@@ -76,6 +76,7 @@ public static class CoOpSession
         PendingNodeDialogue = null;
         PendingPicks.Clear();
         ChoiceVotes = null;
+        CrewHands.Clear();
         EndTurnReleased = PendingEndTurn is not null;
     }
 
@@ -83,6 +84,7 @@ public static class CoOpSession
     {
         PendingPicks.Clear();
         ChoiceVotes = null;
+        CrewHands.Clear();
         ActionCapture.ResetOutstanding();
         return ++CombatIndex;
     }

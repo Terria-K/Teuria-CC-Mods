@@ -18,6 +18,7 @@ public static class StatePatches
         DialogueSyncPatches.ApplyPendingChoice(MG.inst.g);
         DialogueAdvanceSync.ApplyPending(MG.inst.g);
         ShopSync.Update(__instance);
+        CrewHands.Update(__instance);
         CrewAssignment.UpdateAsHost(__instance);
     }
 }
