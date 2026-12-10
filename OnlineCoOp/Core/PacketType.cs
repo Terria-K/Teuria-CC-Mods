@@ -16,6 +16,8 @@ public enum PacketType : byte
     MapTravel,
     ArtifactGained,
     ArtifactLost,
+    CombatReady,
+    CombatGo,
     LobbyConfig
 }
 

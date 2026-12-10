@@ -19,6 +19,11 @@ public static class CoOpSession
     public static Vec?[] MapVotes { get; } = new Vec?[NetConstants.MaxPlayers];
     public static Vec? PendingTravel { get; set; }
 
+    public static int CombatIndex { get; private set; }
+    public static int CombatGoIndex { get; set; }
+
+    public static bool IsWaitingToBoard => IsActive && CombatGoIndex < CombatIndex;
+
     public static double EnemyScaling => 1.0 + NetConstants.EnemyScalingPerExtraPlayer * (PlayerCount - 1);
 
     public static void Begin(byte localIndex, int playerCount, uint seed, IReadOnlyList<(Deck Deck, byte Owner)> crew)
@@ -26,6 +31,8 @@ public static class CoOpSession
         CoOpRng.Reset(seed, localIndex);
         ActionCapture.ResetOutstanding();
         EndTurnVoteSent = false;
+        CombatIndex = 0;
+        CombatGoIndex = 0;
         IsActive = true;
         LocalIndex = localIndex;
         PlayerCount = Math.Max(1, playerCount);
@@ -59,7 +66,11 @@ public static class CoOpSession
         EndTurnReleased = PendingEndTurn is not null;
     }
 
-    public static void BeginCombat() => ActionCapture.ResetOutstanding();
+    public static int BeginCombat()
+    {
+        ActionCapture.ResetOutstanding();
+        return ++CombatIndex;
+    }
 
     public static void ResolveEndTurn()
     {

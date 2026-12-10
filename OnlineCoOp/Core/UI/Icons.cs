@@ -3,6 +3,7 @@ namespace Teuria.OnlineCoOp;
 public static class Icons
 {
     public static readonly Spr? EndTurn = Find("icons_endTurn");
+    public static readonly Spr? StartCombat = Find("icons_startCombat");
     public static readonly Spr? Outgoing = Find("icons_outgoing");
     public static readonly Spr? Incoming = Find("icons_incoming");
 

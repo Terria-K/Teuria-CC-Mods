@@ -14,6 +14,8 @@ public sealed class ServerManager
     private readonly string[] names = new string[NetConstants.MaxPlayers];
     private readonly bool[] endTurnVotes = new bool[NetConstants.MaxPlayers];
     private readonly VoteBox<(int X, int Y)> mapVotes = new();
+    private readonly int[] combatReady = new int[NetConstants.MaxPlayers];
+    private int combatGo;
     private NetManager? manager;
     private bool runStarted;
 
@@ -67,6 +69,13 @@ public sealed class ServerManager
         Array.Clear(names);
         Array.Clear(endTurnVotes);
         mapVotes.Clear();
+        ResetRunState();
+    }
+
+    private void ResetRunState()
+    {
+        Array.Clear(combatReady);
+        combatGo = 0;
     }
 
     public void Poll() => manager?.PollEvents();
@@ -122,9 +131,11 @@ public sealed class ServerManager
         names[index] = "";
         endTurnVotes[index] = false;
         mapVotes.Remove(index);
+        combatReady[index] = 0;
         BroadcastLobby();
         TryResolveEndTurn();
         ResolveMapVote();
+        TryStartCombat();
     }
 
     private void OnReceive(NetPeer peer, NetPacketReader reader, byte channel, DeliveryMethod method)
@@ -141,6 +152,7 @@ public sealed class ServerManager
                 runStarted = true;
                 Array.Clear(endTurnVotes);
                 mapVotes.Clear();
+                ResetRunState();
                 Begin(PacketType.StartRun).Put((byte)PlayerCount);
                 writer.Put(reader.GetRemainingBytesSpan());
                 manager!.SendToAll(writer, DeliveryMethod.ReliableOrdered);
@@ -167,6 +179,10 @@ public sealed class ServerManager
             case PacketType.MapVote:
                 mapVotes.Cast(sender, (reader.GetInt(), reader.GetInt()));
                 ResolveMapVote();
+                break;
+            case PacketType.CombatReady:
+                combatReady[sender] = Math.Max(combatReady[sender], reader.GetInt());
+                TryStartCombat();
                 break;
         }
     }
@@ -234,6 +250,27 @@ public sealed class ServerManager
             mapVotes.Write(Begin(PacketType.MapVotes), slots, WriteMapVote);
         }
 
+        manager!.SendToAll(writer, DeliveryMethod.ReliableOrdered);
+    }
+
+    private void TryStartCombat()
+    {
+        int ready = int.MaxValue;
+        for (int i = 0; i < slots.Length; i++)
+        {
+            if (slots[i] is not null)
+            {
+                ready = Math.Min(ready, combatReady[i]);
+            }
+        }
+
+        if (ready == int.MaxValue || ready <= combatGo)
+        {
+            return;
+        }
+
+        combatGo = ready;
+        Begin(PacketType.CombatGo).Put(combatGo);
         manager!.SendToAll(writer, DeliveryMethod.ReliableOrdered);
     }
 

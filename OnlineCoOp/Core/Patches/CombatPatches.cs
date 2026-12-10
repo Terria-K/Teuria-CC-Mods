@@ -97,11 +97,20 @@ public static class CombatPatches
     [HarmonyPostfix]
     public static void Make_Postfix(bool doForReal)
     {
-        if (doForReal && CoOpSession.IsActive)
+        if (!doForReal || !CoOpSession.IsActive || !ClientManager.Instance.IsConnected)
         {
-            CoOpSession.BeginCombat();
+            return;
         }
+
+        var writer = ClientManager.Instance.Begin(PacketType.CombatReady);
+        writer.Put(CoOpSession.BeginCombat());
+        ClientManager.Instance.Send(writer);
     }
+
+    [HarmonyPatch(typeof(Combat), nameof(Combat.Update))]
+    [HarmonyPriority(Priority.First)]
+    [HarmonyPrefix]
+    public static bool Update_Prefix() => !CoOpSession.IsWaitingToBoard;
 
     [HarmonyPatch(typeof(Combat), nameof(Combat.Update))]
     [HarmonyPostfix]
@@ -128,23 +137,31 @@ public static class CombatPatches
     [HarmonyPostfix]
     public static void PlayerCanAct_Postfix(ref bool __result)
     {
-        __result &= !CoOpSession.IsWaitingForCrew;
+        __result &= !CoOpSession.IsWaitingForCrew && !CoOpSession.IsWaitingToBoard;
     }
 
     [HarmonyPatch(typeof(Combat), nameof(Combat.Render))]
     [HarmonyPostfix]
     public static void Render_Postfix()
     {
-        if (!CoOpSession.IsWaitingForCrew)
+        string text;
+        if (CoOpSession.IsWaitingToBoard)
+        {
+            text = ModEntry.Instance.Localizations.Localize(["combat", "waitingToBoard"]);
+        }
+        else if (CoOpSession.IsWaitingForCrew)
+        {
+            text = ModEntry.Instance.Localizations.Localize(
+                ["combat", "waitingForCrew"],
+                new { Votes = Math.Max(1, CoOpSession.EndTurnVotes), Players = CoOpSession.PlayerCount }
+            );
+        }
+        else
         {
             return;
         }
 
-        var text = ModEntry.Instance.Localizations.Localize(
-            ["combat", "waitingForCrew"],
-            new { Votes = Math.Max(1, CoOpSession.EndTurnVotes), Players = CoOpSession.PlayerCount }
-        );
         var bounds = Draw.Text(text, G.screenSize.x / 2.0, 4.0, DB.pinch, Colors.textMain, align: TAlign.Center, outline: Colors.black);
-        Icons.Draw(Icons.EndTurn, bounds.x - 12, 2.0);
+        Icons.Draw(CoOpSession.IsWaitingToBoard ? Icons.StartCombat : Icons.EndTurn, bounds.x - 12, 2.0);
     }
 }

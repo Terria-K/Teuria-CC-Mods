@@ -162,6 +162,9 @@ public sealed class ClientManager
                     reader.GetByte();
                     ArtifactSync.ApplyLost(MG.inst.g.state, reader.GetString());
                     break;
+                case PacketType.CombatGo:
+                    CoOpSession.CombatGoIndex = Math.Max(CoOpSession.CombatGoIndex, reader.GetInt());
+                    break;
                 case PacketType.MapVotes:
                     ClientMessages.MapVotes(reader);
                     break;
