@@ -13,7 +13,8 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
     {
         None,
         Name,
-        Address
+        Address,
+        Chat
     }
 
     private static readonly UK NameFieldUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
@@ -24,6 +25,7 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
     private static readonly UK LeaveUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
     private static readonly UK BackUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
     private static readonly UK PortraitUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
+    private static readonly UK ChatFieldUK = ModEntry.Instance.Helper.Utilities.ObtainEnumCase<UK>();
 
     private const int MaxAddressLength = 64;
     private const double PanelY = 31;
@@ -36,10 +38,16 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
     private const double SlotHeight = 35;
     private const double SlotGap = 2;
     private const double ButtonsY = 177;
+    private const double ChatX = LeftX;
+    private const double ChatY = 200;
+    private const double ChatWidth = RightX + RightWidth - LeftX;
+    private const double ChatHeight = 66;
+    private const double ChatInputHeight = 11;
 
     private static readonly StringBuilder address = new(DefaultAddress());
     private static readonly StringBuilder name = new(CrewRoster.Settings.Name);
     private static readonly StringBuilder line = new();
+    private static readonly StringBuilder chatDraft = new();
 
     private readonly Dictionary<Deck, Character> portraits = [];
     private Field editing;
@@ -77,7 +85,78 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
 
         RenderRoster(g);
         RenderButtons(g);
+        RenderChat(g);
         g.Pop();
+    }
+
+    public static bool IsOpen(G g) => g.state.route is NewRunOptions { subRoute: CoOpLobby };
+
+    private void RenderChat(G g)
+    {
+        Panel(ChatX, ChatY, ChatWidth, ChatHeight);
+        double inputY = ChatY + ChatHeight - ChatInputHeight - 2;
+        double textX = ChatX + 6;
+        double maxWidth = ChatWidth - 16;
+
+        var lines = CrewChat.Lines;
+        double bottom = inputY - 2;
+        double top = ChatY + 3;
+        int first = lines.Count;
+        double height = 0;
+        while (first > 0)
+        {
+            double lineHeight = Draw.Text(ChatLineText(lines[first - 1]), 0, 0, DB.pinch, maxWidth: maxWidth, dontDraw: true).h + 1;
+            if (bottom - height - lineHeight < top)
+            {
+                break;
+            }
+            height += lineHeight;
+            first--;
+        }
+
+        double y = bottom - height;
+        for (int i = first; i < lines.Count; i++)
+        {
+            var entry = lines[i];
+            var color = entry.IsNotice ? Colors.textFaint : CrewRoster.ColorOf(entry.Sender);
+            Draw.Rect(ChatX + 2, y + 1, 2, 5, color);
+            y += Draw.Text(ChatLineText(entry), textX, y, DB.pinch, color, maxWidth: maxWidth).h + 1;
+        }
+
+        bool connected = ClientManager.Instance.IsConnected;
+        var box = g.Push(ChatFieldUK, new Rect(ChatX + 3, inputY, ChatWidth - 6, ChatInputHeight), onMouseDown: connected ? this : null);
+        var rect = box.rect;
+        bool active = editing == Field.Chat;
+        Draw.Rect(rect.x, rect.y, rect.w, rect.h, active ? Colors.black : Colors.black.fadeAlpha(0.6));
+        Draw.Rect(rect.x, rect.y, 2, rect.h, connected ? CrewRoster.ColorOf(ClientManager.Instance.PlayerIndex) : Colors.textFaint);
+
+        if (!connected)
+        {
+            Draw.Text(ModEntry.Instance.Localizations.Localize(["chat", "lobbyOffline"]), rect.x + 5, rect.y + 2, DB.pinch, Colors.textFaint.fadeAlpha(0.7));
+        }
+        else if (chatDraft.Length == 0 && !active)
+        {
+            Draw.Text(ModEntry.Instance.Localizations.Localize(["chat", "lobbyPlaceholder"]), rect.x + 5, rect.y + 2, DB.pinch, Colors.textFaint.fadeAlpha(box.IsHover() ? 1.0 : 0.6));
+        }
+        else
+        {
+            line.Clear().Append(chatDraft);
+            if (active && g.time % 1.0 < 0.5)
+            {
+                line.Append('_');
+            }
+            Draw.Text(line.ToString(), rect.x + 5, rect.y + 2, DB.pinch, Colors.textMain);
+        }
+        g.Pop();
+    }
+
+    private string ChatLineText(ChatLine entry)
+    {
+        if (entry.IsNotice)
+        {
+            return entry.Text;
+        }
+        return string.Concat(CrewRoster.NameOf(entry.Sender), ": ", entry.Text);
     }
 
     private void UpdateTyping()
@@ -88,8 +167,17 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
             Paste(editing);
         }
 
+        if (editing == Field.Chat && !ClientManager.Instance.IsConnected)
+        {
+            StopEditing();
+        }
+
         if (editing == Field.None)
         {
+            if (ClientManager.Instance.IsConnected && Input.GetKeyDown(Keys.Enter))
+            {
+                StartEditing(Field.Chat);
+            }
             return;
         }
 
@@ -97,11 +185,25 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
         {
             Field.Name => TextInput.Apply(this, name, CrewRoster.MaxNameLength, CrewRoster.IsAllowedChar),
             Field.Address => TextInput.Apply(this, address, MaxAddressLength, IsAddressChar),
+            Field.Chat => TextInput.Apply(this, chatDraft, CrewChat.MaxMessageLength, CrewChat.IsAllowedChar),
             _ => false
         };
 
         if (!submitted)
         {
+            return;
+        }
+
+        if (editing == Field.Chat)
+        {
+            if (chatDraft.Length == 0)
+            {
+                StopEditing();
+                return;
+            }
+
+            CrewChat.Send(chatDraft.ToString());
+            chatDraft.Clear();
             return;
         }
 
@@ -327,6 +429,12 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
             return;
         }
 
+        if (b.key == ChatFieldUK)
+        {
+            StartEditing(Field.Chat);
+            return;
+        }
+
         if (b.key is { } key && key.k == PortraitUK)
         {
             if (ClientManager.Instance.IsHost)
@@ -509,6 +617,7 @@ public sealed class CoOpLobby : Route, OnMouseDown, OnInputPhase
         var (target, max, accept) = field switch
         {
             Field.Name => (name, CrewRoster.MaxNameLength, (Func<char, bool>)CrewRoster.IsAllowedChar),
+            Field.Chat => (chatDraft, CrewChat.MaxMessageLength, CrewChat.IsAllowedChar),
             _ => (address, MaxAddressLength, IsAddressChar)
         };
 

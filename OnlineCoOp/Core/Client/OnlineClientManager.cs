@@ -19,6 +19,7 @@ public sealed class ClientManager
     private readonly NetDataWriter writer = new();
     private NetManager? manager;
     private NetPeer? server;
+    private bool announceRoster;
 
     public ConnectionStatus Status { get; private set; }
     public byte PlayerIndex { get; private set; }
@@ -41,6 +42,7 @@ public sealed class ClientManager
         LastError = null;
         manager = new NetManager(listener) { AutoRecycle = true, DisconnectTimeout = 10000 };
         manager.Start();
+        announceRoster = false;
         var request = new NetDataWriter();
         request.Put(NetConstants.ConnectionKey);
         request.Put(CrewRoster.Sanitize(CrewRoster.Settings.Name));
@@ -107,6 +109,14 @@ public sealed class ClientManager
 
     private void ReadLobby(NetPacketReader reader)
     {
+        Span<bool> wasPresent = stackalloc bool[NetConstants.MaxPlayers];
+        var previousNames = new string[NetConstants.MaxPlayers];
+        for (int i = 0; i < NetConstants.MaxPlayers; i++)
+        {
+            wasPresent[i] = CrewRoster.IsPresent(i);
+            previousNames[i] = CrewRoster.NameOf(i);
+        }
+
         LobbyPlayerCount = reader.GetByte();
         CoOpSession.PlayerCount = Math.Max(1, LobbyPlayerCount);
         CrewRoster.Clear();
@@ -114,6 +124,43 @@ public sealed class ClientManager
         {
             int index = reader.GetByte();
             CrewRoster.Set(index, reader.GetString());
+        }
+
+        if (announceRoster)
+        {
+            AnnounceRosterChanges(wasPresent, previousNames);
+        }
+        announceRoster = true;
+    }
+
+    private void AnnounceRosterChanges(ReadOnlySpan<bool> wasPresent, string[] previousNames)
+    {
+        for (int i = 0; i < NetConstants.MaxPlayers; i++)
+        {
+            bool isPresent = CrewRoster.IsPresent(i);
+            string name = CrewRoster.NameOf(i);
+            object? tokens = null;
+            string? key = null;
+            if (!wasPresent[i] && isPresent && i != PlayerIndex)
+            {
+                key = "joined";
+                tokens = new { Name = name };
+            }
+            else if (wasPresent[i] && !isPresent)
+            {
+                key = "left";
+                tokens = new { Name = previousNames[i] };
+            }
+            else if (wasPresent[i] && isPresent && previousNames[i] != name)
+            {
+                key = "renamed";
+                tokens = new { Old = previousNames[i], Name = name };
+            }
+
+            if (key is not null)
+            {
+                CrewChat.Notice((byte)i, ModEntry.Instance.Localizations.Localize(["chat", key], tokens));
+            }
         }
     }
 
@@ -184,6 +231,9 @@ public sealed class ClientManager
                         reader.GetUInt(),
                         reader.GetUInt()
                     );
+                    break;
+                case PacketType.Chat:
+                    CrewChat.Receive(reader.GetByte(), reader.GetString());
                     break;
                 case PacketType.ChoiceVotes:
                     DialogueSyncPatches.ReceiveVotes(reader);

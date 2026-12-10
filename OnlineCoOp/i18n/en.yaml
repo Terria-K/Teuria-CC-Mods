@@ -39,6 +39,15 @@ map:
   voting: "Vote for the next destination ({{Votes}}/{{Players}})"
   waitingForHost: Waiting for the host's ship to arrive...
 
+chat:
+  placeholder: Say something to the crew...
+  lobbyPlaceholder: Press Enter or click here to chat
+  lobbyOffline: Join or host a session to chat with your crew.
+  title: CHAT
+  joined: "{{Name}} joined the crew."
+  left: "{{Name}} left the crew."
+  renamed: "{{Old}} is now {{Name}}."
+
 dialogue:
   voting: "Crew vote ({{Votes}}/{{Players}})"
   voteLine: "{{Name}}: {{Choice}}"

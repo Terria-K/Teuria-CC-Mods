@@ -189,6 +189,9 @@ public sealed class ServerManager
             case PacketType.ChoiceVote:
                 CastChoiceVote(sender, reader);
                 break;
+            case PacketType.Chat:
+                Relay(type, sender, reader, null);
+                break;
             case PacketType.StatusDelta:
             case PacketType.HullDelta:
             case PacketType.ArtifactGained:

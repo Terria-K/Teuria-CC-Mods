@@ -21,6 +21,7 @@ public enum PacketType : byte
     NodeDialogue,
     CombatReady,
     CombatGo,
+    Chat,
     ChoiceVote,
     ChoiceVotes,
     ChoiceDecide,

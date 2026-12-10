@@ -135,7 +135,7 @@ public static class DialogueSyncPatches
             voted++;
             string label = choices is not null && vote < choices.Count ? choices[vote].label : $"#{vote + 1}";
             var line = ModEntry.Instance.Localizations.Localize(["dialogue", "voteLine"], new { Name = CrewRoster.NameOf(i), Choice = label });
-            Draw.Text(line, G.screenSize.x / 2.0, y, DB.pinch, CrewRoster.ColorOf(i), align: TAlign.Center, maxWidth: 300, outline: Colors.black);
+            Draw.Text(line, G.screenSize.x / 2.0, y, DB.pinch, CrewOverlay.ColorOf(i), align: TAlign.Center, maxWidth: 300, outline: Colors.black);
             y += 10;
         }
 
