@@ -30,11 +30,14 @@ public static class DialogueSyncPatches
         };
     }
 
+    public static bool IsShop(Dialogue dialogue) => dialogue.bg is BGShop or BGShopEmpty;
+
     public static bool IsShared(Dialogue dialogue)
     {
         return CoOpSession.IsActive
             && ClientManager.Instance.IsConnected
-            && CurrentDialogue(MG.inst.g) == dialogue;
+            && CurrentDialogue(MG.inst.g) == dialogue
+            && !IsShop(dialogue);
     }
 
     [HarmonyPatch(typeof(Dialogue), nameof(Dialogue.InvokeChoice))]
@@ -213,6 +216,7 @@ public static class DialogueSyncPatches
         var pick = pending[match];
         pending.RemoveRange(0, match + 1);
         CoOpSession.ChoiceVotes = null;
+        DialogueAdvanceSync.Forget(pick.Script);
         if (pick.Choice >= choices.Count)
         {
             return;

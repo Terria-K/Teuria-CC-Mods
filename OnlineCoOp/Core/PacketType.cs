@@ -25,6 +25,8 @@ public enum PacketType : byte
     ChoiceVotes,
     ChoiceDecide,
     DialogueScript,
+    DialogueAdvance,
+    HullDelta,
     LobbyConfig
 }
 

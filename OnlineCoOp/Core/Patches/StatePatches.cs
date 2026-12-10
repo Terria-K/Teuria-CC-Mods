@@ -16,6 +16,8 @@ public static class StatePatches
         ClientManager.Instance.Poll();
         MapRoutePatches.ApplyPendingTravel(__instance);
         DialogueSyncPatches.ApplyPendingChoice(MG.inst.g);
+        DialogueAdvanceSync.ApplyPending(MG.inst.g);
+        ShopSync.Update(__instance);
         CrewAssignment.UpdateAsHost(__instance);
     }
 }

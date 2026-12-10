@@ -18,6 +18,8 @@ public sealed class ServerManager
     private readonly int[] combatReady = new int[NetConstants.MaxPlayers];
     private int combatGo;
     private string choiceScript = "";
+    private string advanceScript = "";
+    private int advanceLine = -1;
     private int choiceLine = -1;
     private NetManager? manager;
     private bool runStarted;
@@ -82,6 +84,7 @@ public sealed class ServerManager
         choiceVotes.Clear();
         choiceScript = "";
         choiceLine = -1;
+        ForgetAdvance();
     }
 
     public void Poll() => manager?.PollEvents();
@@ -177,12 +180,17 @@ public sealed class ServerManager
                 break;
             case PacketType.NodeDialogue when sender == NetConstants.HostIndex:
             case PacketType.DialogueScript when sender == NetConstants.HostIndex:
+                ForgetAdvance();
                 Relay(type, sender, reader, peer);
+                break;
+            case PacketType.DialogueAdvance:
+                RelayAdvance(sender, reader);
                 break;
             case PacketType.ChoiceVote:
                 CastChoiceVote(sender, reader);
                 break;
             case PacketType.StatusDelta:
+            case PacketType.HullDelta:
             case PacketType.ArtifactGained:
             case PacketType.ArtifactLost:
                 Relay(type, sender, reader, peer);
@@ -196,6 +204,7 @@ public sealed class ServerManager
                 ResolveMapVote();
                 break;
             case PacketType.ChoicePick when sender == NetConstants.HostIndex:
+                ForgetAdvance();
                 Relay(PacketType.ChoiceResolved, sender, reader, null);
                 break;
             case PacketType.CombatReady:
@@ -254,6 +263,28 @@ public sealed class ServerManager
         Array.Clear(endTurnVotes);
         Begin(PacketType.EndTurnResolved);
         manager!.SendToAll(writer, DeliveryMethod.ReliableOrdered);
+    }
+
+    private void ForgetAdvance()
+    {
+        advanceScript = "";
+        advanceLine = -1;
+    }
+
+    private void RelayAdvance(byte sender, NetPacketReader reader)
+    {
+        int start = reader.Position;
+        string script = reader.GetString();
+        int line = reader.GetInt();
+        if (script == advanceScript && line == advanceLine)
+        {
+            return;
+        }
+
+        advanceScript = script;
+        advanceLine = line;
+        reader.SetPosition(start);
+        Relay(PacketType.DialogueAdvance, sender, reader, null);
     }
 
     private void CastChoiceVote(byte sender, NetPacketReader reader)

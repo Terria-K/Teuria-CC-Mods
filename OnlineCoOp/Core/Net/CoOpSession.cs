@@ -36,6 +36,7 @@ public static class CoOpSession
         CoOpRng.Reset(seed, localIndex);
         ActionCapture.ResetOutstanding();
         DialogueScriptSync.Reset();
+        DialogueAdvanceSync.Reset();
         ChoiceVotes = null;
         EndTurnVoteSent = false;
         PendingNodeDialogue = null;

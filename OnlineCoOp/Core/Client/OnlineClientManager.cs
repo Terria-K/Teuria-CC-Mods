@@ -195,6 +195,14 @@ public sealed class ClientManager
                     reader.GetByte();
                     DialogueScriptSync.Receive(reader.GetInt(), reader.GetString(), reader.GetUInt());
                     break;
+                case PacketType.DialogueAdvance:
+                    reader.GetByte();
+                    DialogueAdvanceSync.Receive(reader.GetString(), reader.GetInt());
+                    break;
+                case PacketType.HullDelta:
+                    reader.GetByte();
+                    ShopSync.ReceiveHull(MG.inst.g.state, reader.GetInt(), reader.GetInt());
+                    break;
                 case PacketType.MapVotes:
                     ClientMessages.MapVotes(reader);
                     break;
